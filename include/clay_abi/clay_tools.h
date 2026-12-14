@@ -16,6 +16,19 @@ CLAY_ABI_BEGIN_DECLS
 #define CLAY_TOOLS_INTERFACE_ID "clay.tools.v1"
 #define CLAY_TOOLS_INTERFACE_VERSION 1u
 
+#define CLAY_TOOL_KEY_ESCAPE 256
+
+#define CLAY_TOOL_FLAG_TRANSIENT                           (1u << 0)
+#define CLAY_TOOL_FLAG_SHOWS_SELECTION_PROPERTIES          (1u << 1)
+#define CLAY_TOOL_FLAG_STAYS_ACTIVE_ON_SELECTION_MODE_CHG  (1u << 2)
+
+typedef enum ClayToolStatusSeverity {
+    CLAY_TOOL_STATUS_INFO = 0,
+    CLAY_TOOL_STATUS_SUCCESS = 1,
+    CLAY_TOOL_STATUS_WARNING = 2,
+    CLAY_TOOL_STATUS_ERROR = 3
+} ClayToolStatusSeverity;
+
 typedef enum ClayToolOptionKind {
     CLAY_TOOL_OPT_LABEL = 0,
     CLAY_TOOL_OPT_BUTTON = 1,
@@ -82,6 +95,27 @@ typedef struct ClayToolHostView {
         const char* args_json,
         ClayByteWriter* out_result_json,
         ClayErrorBuffer* out_error);
+
+    /* Added in Host ABI v1.11 (check struct_size before calling). */
+    int32_t (CLAY_EXT_CALL *activate_tool)(
+        void* ctx,
+        const char* tool_id);
+
+    int32_t (CLAY_EXT_CALL *get_previous_tool_id)(
+        void* ctx,
+        char* out_buf,
+        uint64_t capacity);
+
+    void (CLAY_EXT_CALL *set_status)(
+        void* ctx,
+        uint32_t severity,
+        const char* message_utf8);
+
+    int32_t (CLAY_EXT_CALL *find_selected_prim_of_type)(
+        void* ctx,
+        const char* registry_type_id,
+        char* out_buf,
+        uint64_t capacity);
 } ClayToolHostView;
 
 typedef void* (CLAY_EXT_CALL *ClayToolCreateInstanceFn)(void* user_data);
@@ -140,6 +174,10 @@ typedef struct ClayToolDesc {
     ClayToolDrawOverlayFn on_draw_overlay;
     ClayToolCollectOptionsFn collect_options;
     ClayToolOptionChangedFn on_option_changed;
+
+    /* Added in Host ABI v1.11 (host checks struct_size before reading). */
+    uint32_t flags;
+    const char* contextual_help_body;
 } ClayToolDesc;
 
 typedef struct ClayToolsApiV1 {

@@ -70,6 +70,45 @@ public:
         return true;
     }
 
+    bool ActivateTool(const char* toolId) const noexcept {
+        if (!raw_ || raw_->struct_size < offsetof(ClayToolHostView, activate_tool) + sizeof(raw_->activate_tool) ||
+            !raw_->activate_tool || !toolId) {
+            return false;
+        }
+        return raw_->activate_tool(raw_->ctx, toolId) == CLAY_STATUS_OK;
+    }
+
+    std::string GetPreviousToolId() const {
+        if (!raw_ || raw_->struct_size < offsetof(ClayToolHostView, get_previous_tool_id) + sizeof(raw_->get_previous_tool_id) ||
+            !raw_->get_previous_tool_id) {
+            return {};
+        }
+        char buf[256]{};
+        if (raw_->get_previous_tool_id(raw_->ctx, buf, sizeof(buf)) != CLAY_STATUS_OK)
+            return {};
+        return std::string(buf);
+    }
+
+    void SetStatus(const char* message,
+                   ClayToolStatusSeverity severity = CLAY_TOOL_STATUS_INFO) const noexcept {
+        if (!raw_ || raw_->struct_size < offsetof(ClayToolHostView, set_status) + sizeof(raw_->set_status) ||
+            !raw_->set_status || !message) {
+            return;
+        }
+        raw_->set_status(raw_->ctx, static_cast<uint32_t>(severity), message);
+    }
+
+    std::string FindSelectedPrimOfType(const char* registryTypeId) const {
+        if (!raw_ || raw_->struct_size < offsetof(ClayToolHostView, find_selected_prim_of_type) + sizeof(raw_->find_selected_prim_of_type) ||
+            !raw_->find_selected_prim_of_type || !registryTypeId) {
+            return {};
+        }
+        char buf[512]{};
+        if (raw_->find_selected_prim_of_type(raw_->ctx, registryTypeId, buf, sizeof(buf)) != CLAY_STATUS_OK)
+            return {};
+        return std::string(buf);
+    }
+
 private:
     const ClayToolHostView* raw_ = nullptr;
 };
@@ -82,6 +121,10 @@ struct ViewportToolSpec {
     std::string domainId = "scene3d";
     int32_t order = 200;
     bool usesBrushResize = false;
+    bool transient = false;
+    bool showsSelectionProperties = false;
+    bool staysActiveOnSelectionModeChange = false;
+    std::string contextualHelpBody;
 
     std::function<void(TToolState&, const ToolHostContext&)> onActivate;
     std::function<void(TToolState&, const ToolHostContext&)> onDeactivate;
@@ -209,6 +252,12 @@ public:
                 try { e->spec.onOptionChanged(*static_cast<TToolState*>(inst), std::string(id), *v, ToolHostContext(h)); } catch (...) {}
             }
         };
+        cDesc.flags =
+            (entry->spec.transient ? CLAY_TOOL_FLAG_TRANSIENT : 0u) |
+            (entry->spec.showsSelectionProperties ? CLAY_TOOL_FLAG_SHOWS_SELECTION_PROPERTIES : 0u) |
+            (entry->spec.staysActiveOnSelectionModeChange ? CLAY_TOOL_FLAG_STAYS_ACTIVE_ON_SELECTION_MODE_CHG : 0u);
+        cDesc.contextual_help_body =
+            entry->spec.contextualHelpBody.empty() ? nullptr : entry->spec.contextualHelpBody.c_str();
 
         char errBuf[512]{};
         ClayErrorBuffer err{errBuf, sizeof(errBuf)};

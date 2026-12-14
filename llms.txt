@@ -1,4 +1,4 @@
-# Clay Graph C++20 Extension SDK (v1.10) — Agent Guide
+# Clay Graph C++20 Extension SDK (v1.11) — Agent Guide
 
 Clay Graph extensions are self-contained, hot-reloadable C++20 shared libraries
 compiled against zero Clay Graph link libraries. They talk to the host through
@@ -9,7 +9,7 @@ C++20 RAII helpers (`clay_ext/*.hpp`).
 
 1. Inspect host SDK & toolchain (install downloadable hermetic C++20 compiler pack if no Visual Studio/Xcode is installed):
    - MCP: `ext.sdkInfo`, `ext.installToolchain`
-2. Scaffold a new extension (or fork an official MIT plugin, or discover & verify provenance from GitHub):
+2. Scaffold a new extension (or fork an official plugin, or discover & verify provenance from GitHub):
    - CLI: `ClayGraph ext new acme.my-tool --template command_extension --dir <project>/Plugins/MyTool`
    - Templates (13): `command_extension`, `deformer_gpu`, `mesh_operator`, `rig_solver`, `retarget_modifier`, `anim_modifier`, `panel_ui`, `viewport_tool`, `io_format`, `sim_solver`, `texture_generator`, `render_aov`, `livelink_worker`
    - MCP: `ext.scaffold`, `ext.forkOfficial`, `ext.searchRegistry`, `ext.inspectRemote`, `ext.install`, `ext.uninstall`, `ext.lockSync`, `ext.verifyProvenance`
@@ -36,7 +36,7 @@ C++20 RAII helpers (`clay_ext/*.hpp`).
   Scripting/                     # Optional managed C# Scripting sources
 ```
 
-## Public Host Interfaces (`ClayHostApi` v1.10)
+## Public Host Interfaces (`ClayHostApi` v1.11)
 
 - `clay_ext/extension.hpp`: `clay::ext::Extension`, `HostContext`, `CLAY_REGISTER_EXTENSION(T)`
 - `clay_ext/math.hpp`: Header-only 3D math over `ClayVec3`, `ClayQuat`, `ClayTransform`

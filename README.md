@@ -52,7 +52,7 @@ Public, MIT-licensed, zero-link C11 Host ABI (`include/clay_abi/`) and header-on
 
 ## Ecosystem Repositories
 
-- [`claygraph/clay-plugins`](https://github.com/claygraph/clay-plugins) — 14 Official MIT open-source plugins across all Clay Graph DCC domains
+- [`claygraph/clay-plugins`](https://github.com/claygraph/clay-plugins) — First-party shipping Clay Graph plugins built on the public SDK
 - [`claygraph/clay-plugin-template`](https://github.com/claygraph/clay-plugin-template) — One-click GitHub repository template for new third-party extensions
 - [`claygraph/actions`](https://github.com/claygraph/actions) — Reusable cross-platform GitHub Actions for building & validating extensions
 - [`claygraph/clay-registry`](https://github.com/claygraph/clay-registry) — Community & official plugin catalog (`index.json`)
