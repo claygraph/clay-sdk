@@ -28,39 +28,34 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $url = "https://github.com/KhronosGroup/glslang/releases/download/main-tot/glslang-main-windows-Release.zip"
+          $url = "https://github.com/KhronosGroup/glslang/releases/download/main-tot/glslang-main-windows-x86_64-release.zip"
           Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\glslang.zip"
           Expand-Archive -Path "$env:RUNNER_TEMP\glslang.zip" -DestinationPath "$env:RUNNER_TEMP\glslang" -Force
           "$env:RUNNER_TEMP\glslang\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Render and compile all 6 C++20 templates clean-room
+      - name: Compile all 6 C++20 templates clean-room
         shell: python
         run: |
-          import os, pathlib, shutil, subprocess, tempfile
+          import json, os, pathlib, shutil, subprocess, tempfile
 
           sdk_root = pathlib.Path.cwd().resolve()
           templates = [
-              ("command_extension", "acme.ci-cmd", "acme_ci_cmd", "CI Command"),
-              ("deformer_gpu", "acme.ci-wave", "acme_ci_wave", "CI Wave Deformer"),
-              ("mesh_operator", "acme.ci-mesh", "acme_ci_mesh", "CI Mesh Op"),
-              ("rig_solver", "acme.ci-rig", "acme_ci_rig", "CI Rig Solver"),
-              ("retarget_modifier", "acme.ci-retarget", "acme_ci_retarget", "CI Retarget"),
-              ("anim_modifier", "acme.ci-anim", "acme_ci_anim", "CI Anim Modifier"),
+              "command_extension",
+              "deformer_gpu",
+              "mesh_operator",
+              "rig_solver",
+              "retarget_modifier",
+              "anim_modifier",
           ]
           with tempfile.TemporaryDirectory(prefix="clay-sdk-ci-") as td:
               root = pathlib.Path(td)
-              for tmpl, pkg_id, target, display in templates:
+              for tmpl in templates:
                   src = sdk_root / "templates" / tmpl
                   dst = root / tmpl
                   shutil.copytree(src, dst)
-                  for f in dst.rglob("*"):
-                      if f.is_file() and f.suffix in {".json", ".txt", ".cpp", ".h", ".hpp", ".comp", ".usda"}:
-                          text = f.read_text(encoding="utf-8")
-                          text = (text
-                              .replace("{{PACKAGE_ID}}", pkg_id)
-                              .replace("{{TARGET_NAME}}", target)
-                              .replace("{{DISPLAY_NAME}}", display))
-                          f.write_text(text, encoding="utf-8")
+                  manifest = json.loads((dst / "clay-plugin.json").read_text(encoding="utf-8"))
+                  pkg_id = manifest["id"]
+                  target = pkg_id.replace(".", "_").replace("-", "_")
                   build_dir = root / f"build_{tmpl}"
                   subprocess.run(
                       ["cmake", "-S", str(dst), "-B", str(build_dir),
@@ -73,10 +68,10 @@ jobs:
                   )
                   suffix = ".dll" if os.name == "nt" else (".dylib" if os.uname().sysname == "Darwin" else ".so")
                   libs = list((dst / "Native").glob(f"*/{target}{suffix}"))
-                  assert len(libs) == 1, f"Missing built library for {tmpl}: {libs}"
+                  assert len(libs) == 1, f"Missing built library {target}{suffix} for {tmpl}: {libs}"
                   if tmpl == "deformer_gpu":
                       spvs = list((dst / "Shaders" / "compiled").glob("*.spv"))
                       assert len(spvs) >= 1, f"Missing compiled SPIR-V for {tmpl}"
                       magic = int.from_bytes(spvs[0].read_bytes()[:4], "little")
                       assert magic == 0x07230203, f"Bad SPIR-V magic: {hex(magic)}"
-                  print(f"OK {tmpl} -> {libs[0].name}", flush=True)
+                  print(f"OK {tmpl} ({pkg_id}) -> {libs[0].name}", flush=True)
