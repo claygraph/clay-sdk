@@ -8,11 +8,11 @@ Public, MIT-licensed, zero-link C11 Host ABI (`include/clay_abi/`) and header-on
 ## Key Properties
 
 - **Zero host link libraries:** Extensions never link against Clay Graph core binaries, OpenUSD, Vulkan SDK, or ImGui.
-- **Stable C11 Host ABI (`v1.7`):** Versioned POD structs, opaque generational handles, and `query_interface()` capability discovery.
+- **Stable C11 Host ABI (`v1.10`):** Versioned POD structs, opaque generational handles, and `query_interface()` capability discovery across all 17 interfaces.
 - **Live Shadow-DLL Hot-Reload:** Rebuild and hot-reload C++20 extensions and Vulkan SPIR-V compute deformers without restarting Clay Graph.
 - **Agent-First Documentation:** Includes [`llms.txt`](llms.txt) and [`skills/clay-extension-author/SKILL.md`](skills/clay-extension-author/SKILL.md).
 
-## Public Host Interfaces (`v1.7`)
+## Public Host Interfaces (`v1.10`)
 
 | Interface ID | ABI Minor | Headers | Capabilities |
 | --- | --- | --- | --- |
@@ -29,8 +29,12 @@ Public, MIT-licensed, zero-link C11 Host ABI (`include/clay_abi/`) and header-on
 | `clay.ui.v1` | `1.5` | `clay_ui.h`, `ui.hpp` | Pure C themed widget builder, 2D canvas, dockable panels, menus, actions |
 | `clay.tools.v1` | `1.6` | `clay_tools.h`, `tools.hpp` | Interactive viewport tools, raycasting, live options, 3D overlays |
 | `clay.io.v1` | `1.7` | `clay_io.h`, `io.hpp` | Custom mesh formats, studio asset URI resolvers, QC pipeline hooks |
+| `clay.sim_solver.v1` | `1.8` | `clay_sim_solver.h`, `sim_solver.hpp` | Stateful frame-stepped cloth, hair/groom, and softbody solvers |
+| `clay.texturing.v1` | `1.9` | `clay_texturing.h`, `texturing.hpp` | Procedural texture generators, UV mesh bakers, and image filters |
+| `clay.render.v1` | `1.10` | `clay_render.h`, `render.hpp` | AOV post-process passes, custom batch engines & viewport renderers |
+| `clay.jobs.v1` | `1.10` | `clay_jobs.h`, `jobs.hpp` | Background workers, cancellation, progress & safe main-thread handoff |
 
-## Shipped Templates (`templates/`)
+## Shipped Templates (`templates/` — 13 Templates)
 
 - `command_extension` — Exact-contract MCP/UI command with hot-reload state preservation
 - `deformer_gpu` — Vulkan SPIR-V compute deformer + analytical bounds + codeless USD schema
@@ -41,10 +45,14 @@ Public, MIT-licensed, zero-link C11 Host ABI (`include/clay_abi/`) and header-on
 - `panel_ui` — Dockable custom UI panel & themed widget builder (`clay.ui.v1`)
 - `viewport_tool` — Interactive raycast viewport tool & 3D overlay (`clay.tools.v1`)
 - `io_format` — Custom mesh format, URI resolver & QC pipeline hook (`clay.io.v1`)
+- `sim_solver` — Frame-stepped cloth/hair/softbody simulation solver (`clay.sim_solver.v1`)
+- `texture_generator` — Procedural texture generator & image filter (`clay.texturing.v1`)
+- `render_aov` — Render AOV post-process pass (`clay.render.v1`)
+- `livelink_worker` — Background Live-Link worker & main-thread handoff (`clay.jobs.v1`)
 
 ## Ecosystem Repositories
 
-- [`claygraph/clay-plugins`](https://github.com/claygraph/clay-plugins) — 10 Official MIT open-source plugins (deformers, mesh ops, rig solvers, retarget, animation modifiers, UI panels, viewport tools, I/O formats & pipeline QC)
+- [`claygraph/clay-plugins`](https://github.com/claygraph/clay-plugins) — 14 Official MIT open-source plugins across all Clay Graph DCC domains
 - [`claygraph/clay-plugin-template`](https://github.com/claygraph/clay-plugin-template) — One-click GitHub repository template for new third-party extensions
 - [`claygraph/actions`](https://github.com/claygraph/actions) — Reusable cross-platform GitHub Actions for building & validating extensions
 - [`claygraph/clay-registry`](https://github.com/claygraph/clay-registry) — Community & official plugin catalog (`index.json`)

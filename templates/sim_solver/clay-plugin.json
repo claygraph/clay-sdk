@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.sim-solver",
+  "version": "1.0.0",
+  "displayName": "Acme Sim Solver",
+  "description": "Minimal C++20 stateful frame-stepped simulation solver via clay.sim_solver.v1.",
+  "license": "MIT",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 8
+  },
+  "capabilities": [
+    "sim.solver"
+  ],
+  "permissions": []
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.texture-generator",
+  "version": "1.0.0",
+  "displayName": "Acme Texture Generator",
+  "description": "Minimal C++20 procedural texture generator & filter via clay.texturing.v1.",
+  "license": "MIT",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 9
+  },
+  "capabilities": [
+    "texturing.generator"
+  ],
+  "permissions": []
+}

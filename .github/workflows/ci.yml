@@ -34,7 +34,7 @@ jobs:
           Expand-Archive -Path "$env:RUNNER_TEMP\glslang.zip" -DestinationPath "$env:RUNNER_TEMP\glslang" -Force
           "$env:RUNNER_TEMP\glslang\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Compile all 9 C++20 templates clean-room
+      - name: Compile all 13 C++20 templates clean-room
         shell: python
         run: |
           import json, os, pathlib, shutil, subprocess, tempfile
@@ -50,6 +50,10 @@ jobs:
               "panel_ui",
               "viewport_tool",
               "io_format",
+              "sim_solver",
+              "texture_generator",
+              "render_aov",
+              "livelink_worker",
           ]
           with tempfile.TemporaryDirectory(prefix="clay-sdk-ci-") as td:
               root = pathlib.Path(td)

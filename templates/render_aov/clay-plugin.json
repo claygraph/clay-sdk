@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.render-aov",
+  "version": "1.0.0",
+  "displayName": "Acme Render AOV Pass",
+  "description": "Minimal C++20 render AOV post-process pass via clay.render.v1.",
+  "license": "MIT",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 10
+  },
+  "capabilities": [
+    "render.post_pass"
+  ],
+  "permissions": []
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.livelink-worker",
+  "version": "1.0.0",
+  "displayName": "Acme Live-Link Worker",
+  "description": "Minimal C++20 background worker + main-thread handoff via clay.jobs.v1.",
+  "license": "MIT",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 10
+  },
+  "capabilities": [
+    "jobs.worker",
+    "command"
+  ],
+  "permissions": []
+}

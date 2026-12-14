@@ -1,4 +1,4 @@
-# Clay Graph C++20 Extension SDK (v1.7) — Agent Guide
+# Clay Graph C++20 Extension SDK (v1.10) — Agent Guide
 
 Clay Graph extensions are self-contained, hot-reloadable C++20 shared libraries
 compiled against zero Clay Graph link libraries. They talk to the host through
@@ -7,12 +7,12 @@ C++20 RAII helpers (`clay_ext/*.hpp`).
 
 ## Fast Agent Loop (CLI & MCP)
 
-1. Inspect host SDK & toolchain:
-   - MCP: `ext.sdkInfo`
-2. Scaffold a new extension (or fork an official MIT plugin):
+1. Inspect host SDK & toolchain (install downloadable hermetic C++20 compiler pack if no Visual Studio/Xcode is installed):
+   - MCP: `ext.sdkInfo`, `ext.installToolchain`
+2. Scaffold a new extension (or fork an official MIT plugin, or discover & verify provenance from GitHub):
    - CLI: `ClayGraph ext new acme.my-tool --template command_extension --dir <project>/Plugins/MyTool`
-   - Templates: `command_extension`, `deformer_gpu`, `mesh_operator`, `rig_solver`, `retarget_modifier`, `anim_modifier`, `panel_ui`, `viewport_tool`, `io_format`
-   - MCP: `ext.scaffold`, `ext.forkOfficial`, `ext.searchRegistry`, `ext.inspectRemote`, `ext.install`, `ext.uninstall`, `ext.lockSync`
+   - Templates (13): `command_extension`, `deformer_gpu`, `mesh_operator`, `rig_solver`, `retarget_modifier`, `anim_modifier`, `panel_ui`, `viewport_tool`, `io_format`, `sim_solver`, `texture_generator`, `render_aov`, `livelink_worker`
+   - MCP: `ext.scaffold`, `ext.forkOfficial`, `ext.searchRegistry`, `ext.inspectRemote`, `ext.install`, `ext.uninstall`, `ext.lockSync`, `ext.verifyProvenance`
 3. Edit `Native/src/*.cpp` (and optional `Shaders/*.comp`, `Schemas/...`).
 4. Build C++20 + SPIR-V shaders (bundled `glslang`, no Vulkan SDK needed):
    - CLI: `ClayGraph ext build <folder> --json`
@@ -36,7 +36,7 @@ C++20 RAII helpers (`clay_ext/*.hpp`).
   Scripting/                     # Optional managed C# Scripting sources
 ```
 
-## Public Host Interfaces (`ClayHostApi` v1.7)
+## Public Host Interfaces (`ClayHostApi` v1.10)
 
 - `clay_ext/extension.hpp`: `clay::ext::Extension`, `HostContext`, `CLAY_REGISTER_EXTENSION(T)`
 - `clay_ext/math.hpp`: Header-only 3D math over `ClayVec3`, `ClayQuat`, `ClayTransform`
@@ -53,6 +53,10 @@ C++20 RAII helpers (`clay_ext/*.hpp`).
 - `clay_ext/ui.hpp` (`clay.ui.v1`): Dockable panels, themed C widget builder, interactive 2D canvases (rig pickers/curves), menus, contextual actions, and notifications with zero ImGui C++ ABI leakage.
 - `clay_ext/tools.hpp` (`clay.tools.v1`): Interactive viewport tools with pointer/scroll/key events, scene raycasting, declarative tool options, and 3D overlays.
 - `clay_ext/io.hpp` (`clay.io.v1`): Custom mesh file format importers/exporters (`IORegistry`), studio asset URI resolvers (`studio://`, `p4://`), and Pre/Post Open/Save/Import/Export QC pipeline hooks with structured veto support.
+- `clay_ext/sim_solver.hpp` (`clay.sim_solver.v1`): Stateful frame-stepped cloth, hair/groom, and softbody simulation solvers with host collider snapshots and deterministic range baking.
+- `clay_ext/texturing.hpp` (`clay.texturing.v1`): Custom procedural texture generators, mesh-to-texture bakers, and RGBA8/RGBA32F image filters.
+- `clay_ext/render.hpp` (`clay.render.v1`): Custom batch render engines, viewport render delegates, and priority-ordered AOV post-process passes.
+- `clay_ext/jobs.hpp` (`clay.jobs.v1`): Background worker jobs with cancellation, progress reporting, and hot-reload-safe main-thread handoff for Live-Link streamers and local ML workers.
 
 ## Hard ABI Rules
 

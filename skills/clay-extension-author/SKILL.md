@@ -1,6 +1,6 @@
 ---
 name: clay-extension-author
-description: Write, compile, load, and live hot-reload native C++20 extensions and Vulkan SPIR-V deformers for Clay Graph using the public C11 Host ABI (v1.7) and MCP ext.* commands.
+description: Write, compile, load, and live hot-reload native C++20 extensions and Vulkan SPIR-V deformers for Clay Graph using the public C11 Host ABI (v1.10) and MCP ext.* commands.
 ---
 
 # Clay Graph C++20 Extension Authoring Skill
@@ -9,11 +9,11 @@ Use this skill whenever building native C++20 extensions for Clay Graph (custom 
 
 ## Fast Loop (MCP Tools)
 
-1. **Discover environment & ABI**: Call `ext.sdkInfo` to verify `sdkPath`, `abiMajor`/`abiMinor` (`1.7`), `supportedInterfaces`, available templates, and local C++ toolchain availability.
-2. **Search existing open-source plugins first**: Call `ext.searchRegistry` or `ext.inspectRemote` before writing from scratch; install verified packages via `ext.install` (third-party packages require explicit user trust approval).
+1. **Discover environment & ABI**: Call `ext.sdkInfo` to verify `sdkPath`, `abiMajor`/`abiMinor` (`1.10`), `supportedInterfaces` (17 interfaces), available templates (13), and local/hermetic C++20 toolchain availability. If no system compiler is installed, call `ext.installToolchain` to install the verified Hermetic C++20 Toolchain Pack.
+2. **Search existing open-source plugins first**: Call `ext.searchRegistry` or `ext.inspectRemote` before writing from scratch; verify build provenance via `ext.verifyProvenance` and install packages via `ext.install` (third-party packages require explicit user trust approval).
 3. **Scaffold or Fork**:
-   - New extension: Call `ext.scaffold` with `id` (`vendor.my-ext`), `template` (`command_extension` | `deformer_gpu` | `mesh_operator` | `rig_solver` | `retarget_modifier` | `anim_modifier` | `panel_ui` | `viewport_tool` | `io_format`), and target `directory` (typically `<projectRoot>/Plugins/<name>`).
-   - Customize an official MIT extension: Call `ext.forkOfficial` with `officialId` (`clay.deformer.twist`, `clay.mesh.subdivide_smooth`, `clay.rig.rbf_pose_driver`, `clay.retarget.ik_contact`, `clay.anim.spring_overlap`, `clay.anim.foot_lock`, `clay.rig.picker_ui`, `clay.tools.surface_placer`, `clay.io.ascii_mesh`, or `clay.pipeline.qc_validator`) and `projectRoot`.
+   - New extension: Call `ext.scaffold` with `id` (`vendor.my-ext`), `template` (`command_extension` | `deformer_gpu` | `mesh_operator` | `rig_solver` | `retarget_modifier` | `anim_modifier` | `panel_ui` | `viewport_tool` | `io_format` | `sim_solver` | `texture_generator` | `render_aov` | `livelink_worker`), and target `directory` (typically `<projectRoot>/Plugins/<name>`).
+   - Customize an official MIT extension: Call `ext.forkOfficial` with `officialId` (`clay.deformer.twist`, `clay.mesh.subdivide_smooth`, `clay.rig.rbf_pose_driver`, `clay.retarget.ik_contact`, `clay.anim.spring_overlap`, `clay.anim.foot_lock`, `clay.rig.picker_ui`, `clay.tools.surface_placer`, `clay.io.ascii_mesh`, `clay.pipeline.qc_validator`, `clay.sim.xpbd_cloth`, `clay.texture.procedural_noise`, `clay.render.aov_post_example`, or `clay.livelink.osc_mocap`) and `projectRoot`.
 4. **Edit C++20 / GLSL**:
    - Include ONLY `<clay_ext/*.hpp>` / `<clay_abi/*.h>` and the C++20 standard library. Never link `clay_core`, OpenUSD, or Vulkan SDK libraries.
    - Export via `CLAY_REGISTER_EXTENSION(MyExtensionClass)`.
@@ -26,7 +26,7 @@ Use this skill whenever building native C++20 extensions for Clay Graph (custom 
    - Override `SerializeHotState()` / `DeserializeHotState()` on `clay::ext::Extension` to preserve runtime state across reloads.
    - Note: Editing codeless USD schemas in `Schemas/` sets `schemaChangedRequiresRestart: true` because OpenUSD's `UsdSchemaRegistry` freezes schemas at startup.
 
-## Public Host Interfaces (v1.7)
+## Public Host Interfaces (v1.10)
 
 | Interface | Header | Purpose |
 | --- | --- | --- |
@@ -43,6 +43,10 @@ Use this skill whenever building native C++20 extensions for Clay Graph (custom 
 | `clay.ui.v1` | `<clay_ext/ui.hpp>` | Dockable panels, themed C widget builder, 2D interactive canvases, menus, actions, and notifications. |
 | `clay.tools.v1` | `<clay_ext/tools.hpp>` | Interactive viewport tools, raycasting, tool options, and overlays. |
 | `clay.io.v1` | `<clay_ext/io.hpp>` | Custom mesh formats, studio asset URI resolvers (`studio://`), and pipeline QC hooks. |
+| `clay.sim_solver.v1` | `<clay_ext/sim_solver.hpp>` | Stateful frame-stepped cloth, hair/groom, and softbody simulation solvers. |
+| `clay.texturing.v1` | `<clay_ext/texturing.hpp>` | Custom procedural texture generators, mesh-to-texture bakers, and image filters. |
+| `clay.render.v1` | `<clay_ext/render.hpp>` | Custom batch render engines, viewport render delegates, and AOV post-process passes. |
+| `clay.jobs.v1` | `<clay_ext/jobs.hpp>` | Background worker jobs, cancellation, progress, and safe main-thread handoff for Live-Link/ML. |
 
 ## CLI Reference
 
