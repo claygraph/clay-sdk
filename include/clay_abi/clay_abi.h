@@ -33,7 +33,7 @@
 #endif
 
 #define CLAY_HOST_ABI_MAJOR 1u
-#define CLAY_HOST_ABI_MINOR 4u
+#define CLAY_HOST_ABI_MINOR 7u
 
 CLAY_ABI_BEGIN_DECLS
 

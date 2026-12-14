@@ -5,6 +5,7 @@ on:
     branches: [main]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build-templates:
@@ -33,7 +34,7 @@ jobs:
           Expand-Archive -Path "$env:RUNNER_TEMP\glslang.zip" -DestinationPath "$env:RUNNER_TEMP\glslang" -Force
           "$env:RUNNER_TEMP\glslang\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Compile all 6 C++20 templates clean-room
+      - name: Compile all 9 C++20 templates clean-room
         shell: python
         run: |
           import json, os, pathlib, shutil, subprocess, tempfile
@@ -46,6 +47,9 @@ jobs:
               "rig_solver",
               "retarget_modifier",
               "anim_modifier",
+              "panel_ui",
+              "viewport_tool",
+              "io_format",
           ]
           with tempfile.TemporaryDirectory(prefix="clay-sdk-ci-") as td:
               root = pathlib.Path(td)

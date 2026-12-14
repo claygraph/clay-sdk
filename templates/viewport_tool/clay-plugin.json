@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.viewport-tool",
+  "version": "1.0.0",
+  "displayName": "Acme Viewport Tool",
+  "description": "Hot-reloadable C++20 interactive viewport tool with raycasting, options, and 3D overlay via clay.tools.v1.",
+  "license": "MIT",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 6
+  },
+  "capabilities": [
+    "tool",
+    "overlay"
+  ],
+  "permissions": [
+    "scene.read"
+  ]
+}
