@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.rig-solver",
+  "version": "1.0.0",
+  "displayName": "Acme Rig Solver",
+  "description": "Template native C++20 rig pose solver & behavior function using clay.rig_solver.v1.",
+  "license": "MIT",
+  "hostAbi": { "major": 1, "minMinor": 2 },
+  "capabilities": ["rig_solver"],
+  "permissions": []
+}

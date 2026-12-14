@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.mesh-operator",
+  "version": "1.0.0",
+  "displayName": "Acme Mesh Operator",
+  "description": "Template procedural C++20 mesh operator using clay.mesh_op.v1.",
+  "license": "MIT",
+  "hostAbi": { "major": 1, "minMinor": 1 },
+  "capabilities": ["mesh_op"],
+  "permissions": []
+}

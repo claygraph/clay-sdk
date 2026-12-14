@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.anim-modifier",
+  "version": "1.0.0",
+  "displayName": "Acme Animation Modifier",
+  "description": "Template stateful Animation Mixer modifier using clay.anim_modifier.v1.",
+  "license": "MIT",
+  "hostAbi": { "major": 1, "minMinor": 4 },
+  "capabilities": ["anim_modifier"],
+  "permissions": []
+}

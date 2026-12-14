@@ -1,0 +1,21 @@
+#usda 1.0
+(
+    "Codeless USD API schema for Acme Wave Deformer."
+)
+
+class "AcmeWaveAPI" (
+    customData = {
+        string userDocBrief = "GPU wave deformer example."
+    }
+)
+{
+    float acme:wave:__INSTANCE_NAME__:amplitude = 0.25 (
+        displayName = "Amplitude"
+    )
+    bool acme:wave:__INSTANCE_NAME__:enabled = 1 (
+        displayName = "Enabled"
+    )
+    float acme:wave:__INSTANCE_NAME__:frequency = 2.0 (
+        displayName = "Frequency"
+    )
+}

@@ -1,0 +1,62 @@
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_GOOGLE_include_directive : require
+
+#include "clay_deformation_common.glsl"
+
+layout(local_size_x = 64) in;
+
+layout(scalar, set = 0, binding = 0) readonly buffer InputPoints {
+    vec4 inputPoints[];
+};
+
+layout(scalar, set = 0, binding = 1) readonly buffer RestPoints {
+    vec4 restPoints[];
+};
+
+layout(scalar, set = 0, binding = 2) readonly buffer Topology {
+    uint topology[];
+};
+
+layout(scalar, set = 0, binding = 3) readonly buffer InputNormals {
+    vec4 inputNormals[];
+};
+
+layout(scalar, set = 0, binding = 4) readonly buffer InputTangentFrames {
+    vec4 inputTangentFrames[];
+};
+
+layout(scalar, set = 0, binding = 5) readonly buffer WaveParameters {
+    float amplitude;
+    float frequency;
+};
+
+layout(scalar, set = 0, binding = 6) writeonly buffer OutputPoints {
+    vec4 outputPoints[];
+};
+
+layout(scalar, set = 0, binding = 7) writeonly buffer OutputNormals {
+    vec4 outputNormals[];
+};
+
+layout(scalar, set = 0, binding = 8) writeonly buffer OutputTangentFrames {
+    vec4 outputTangentFrames[];
+};
+
+layout(push_constant, scalar) uniform WavePushConstants {
+    uint vertexCount;
+    uint faceVaryingCount;
+} pc;
+
+void main() {
+    uint index = gl_GlobalInvocationID.x;
+    if (index < pc.vertexCount) {
+        vec3 p = inputPoints[index].xyz;
+        p.y += sin(p.x * frequency) * amplitude;
+        outputPoints[index] = clayPoint(p);
+    }
+    if (index < pc.faceVaryingCount) {
+        outputNormals[index] = inputNormals[index];
+        outputTangentFrames[index] = inputTangentFrames[index];
+    }
+}

@@ -1,0 +1,61 @@
+# Clay Graph C++20 Extension SDK (v1.4) — Agent Guide
+
+Clay Graph extensions are self-contained, hot-reloadable C++20 shared libraries
+compiled against zero Clay Graph link libraries. They talk to the host through
+a pure C11 versioned interface table (`clay_abi/*.h`) wrapped by header-only
+C++20 RAII helpers (`clay_ext/*.hpp`).
+
+## Fast Agent Loop (CLI & MCP)
+
+1. Inspect host SDK & toolchain:
+   - MCP: `ext.sdkInfo`
+2. Scaffold a new extension (or fork an official MIT plugin):
+   - CLI: `ClayGraph ext new acme.my-tool --template command_extension --dir <project>/Plugins/MyTool`
+   - Templates: `command_extension`, `deformer_gpu`, `mesh_operator`, `rig_solver`, `retarget_modifier`, `anim_modifier`
+   - MCP: `ext.scaffold` or `ext.forkOfficial` (e.g. `clay.deformer.twist`)
+3. Edit `Native/src/*.cpp` (and optional `Shaders/*.comp`, `Schemas/...`).
+4. Build C++20 + SPIR-V shaders (bundled `glslang`, no Vulkan SDK needed):
+   - CLI: `ClayGraph ext build <folder> --json`
+   - MCP: `ext.build`
+5. Hot-reload live inside the running Clay Graph process (shadow-copied DLL, zero file locks):
+   - MCP: `ext.reload` (or `ext.load`)
+6. Invoke your newly registered commands directly over MCP and verify in the viewport!
+
+## Package Layout (`clay-plugin.json` v2)
+
+```text
+<project>/Plugins/MyExtension/
+  clay-plugin.json               # schemaVersion: 2, id, version, hostAbi: {major:1, minMinor:0}
+  CMakeLists.txt                 # includes ${CLAYGRAPH_SDK}/cmake/ClayExtension.cmake
+  Native/
+    src/extension.cpp
+    windows-x64/acme_my_ext.dll  # (or linux-x64/*.so, macos-arm64/*.dylib)
+  Shaders/                       # Optional GLSL .comp + compiled/*.spv
+  Schemas/                       # Optional codeless USD plugInfo.json + generatedSchema.usda
+  Runtime/                       # Optional managed C# Runtime sources
+  Scripting/                     # Optional managed C# Scripting sources
+```
+
+## Public Host Interfaces (`ClayHostApi` v1.4)
+
+- `clay_ext/extension.hpp`: `clay::ext::Extension`, `HostContext`, `CLAY_REGISTER_EXTENSION(T)`
+- `clay_ext/math.hpp`: Header-only 3D math over `ClayVec3`, `ClayQuat`, `ClayTransform`
+- `clay_ext/commands.hpp` (`clay.commands.v1`): Register undoable/query native commands (auto-exposed to MCP & UI) and invoke existing commands.
+- `clay_ext/scene.hpp` (`clay.scene.v1`): Generational prim handles, selection, source mesh & primvar checks, local translations.
+- `clay_ext/mesh.hpp` (`clay.mesh.v1`): Zero-copy `ReadSourceMesh` spans + `SetSourceMeshPositions`.
+- `clay_ext/schema.hpp` (`clay.schema.v1`): Register codeless USD schema categories, execution toggles, property descriptors, and `onApply` hooks.
+- `clay_ext/deformer.hpp` (`clay.deformer.v1`): Register Vulkan SPIR-V GPU compute deformers, payload providers, operation builders, and analytical `BoundsEvaluator`s.
+- `clay_ext/overlay.hpp` (`clay.overlay.v1`): Immediate-mode read-only viewport debug drawing.
+- `clay_ext/mesh_op.hpp` (`clay.mesh_op.v1`): Worker-safe procedural mesh generators/operators with scene-mesh/transform reads and revision dependencies.
+- `clay_ext/rig_solver.hpp` (`clay.rig_solver.v1`): Hot-reloadable native rig pose solvers and C#-callable native behavior functions.
+- `clay_ext/retarget.hpp` (`clay.retarget.v1`): Calibrated retarget post-solve modifiers receiving source/target joint spans, hierarchy parents, and unit scales.
+- `clay_ext/anim_modifier.hpp` (`clay.anim_modifier.v1`): Dynamic Animation Mixer modifiers with declarative animated fields and stateful per-placement instances.
+
+## Hard ABI Rules
+
+- Never link `clay_core`, OpenUSD, or ImGui; include only `<clay_ext/*.hpp>` / `<clay_abi/*.h>` and standard C++20 headers.
+- Never throw C++ exceptions across C ABI callbacks (`clay_ext` trampolines catch automatically).
+- Keep all registration handles (`CommandRegistryHandle`, `SchemaRegistryHandle`, `DeformerRegistryHandle`, `OverlayRegistryHandle`) as members of your `Extension` subclass so callback targets stay alive until `Shutdown()`.
+- Never retain pointers from `MeshView` past the `ReadSourceMesh` callback return.
+- Implement `SerializeHotState()` / `DeserializeHotState()` if your extension keeps runtime state across live hot-reloads.
+- Command JSON schemas follow Clay Graph's exact-contract subset: object schemas must specify `"additionalProperties": false`, and `"integer"` schemas must include both `"minimum"` and `"maximum"`.

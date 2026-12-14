@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.retarget-modifier",
+  "version": "1.0.0",
+  "displayName": "Acme Retarget Modifier",
+  "description": "Template native C++20 retarget post-solve modifier using clay.retarget.v1.",
+  "license": "MIT",
+  "hostAbi": { "major": 1, "minMinor": 3 },
+  "capabilities": ["retarget"],
+  "permissions": []
+}

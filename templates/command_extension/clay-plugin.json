@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "id": "acme.command-extension",
+  "version": "1.0.0",
+  "displayName": "Acme Command Extension",
+  "description": "Minimal hot-reloadable C++20 extension registering an undoable native command.",
+  "license": "MIT",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "command",
+    "scene"
+  ],
+  "permissions": [
+    "scene.write"
+  ]
+}
