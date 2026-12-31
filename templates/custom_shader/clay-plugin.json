@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.custom-shader",
+  "version": "1.0.0",
+  "displayName": "Acme Custom Shader",
+  "description": "Registers a Tier 1 unified OpenPBR surface shader with bindless 2D textures and grouped Material Inspector parameters via clay.shader and clay.gpu_compute.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "shader.surface",
+    "gpu.compute",
+    "commands"
+  ],
+  "permissions": [
+    "gpu.compute"
+  ]
+}

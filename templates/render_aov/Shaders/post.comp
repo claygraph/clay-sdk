@@ -1,0 +1,58 @@
+#version 460
+// Vulkan 1.3 multi-AOV post-process compute shader (beauty + optional depth & normal AOVs).
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D uBeautyIn;
+layout(set = 0, binding = 1, rgba16f) writeonly uniform image2D uBeautyOut;
+layout(set = 0, binding = 2) uniform sampler2D uDepthAov;
+layout(set = 0, binding = 3) uniform sampler2D uNormalAov;
+
+layout(push_constant) uniform PostPushConstants {
+    uint width;
+    uint height;
+    float exposure;
+    float vignetteStrength;
+    float depthTintStrength;
+    float normalRimStrength;
+    uint hasDepth;
+    uint hasNormal;
+} pc;
+
+void main() {
+    const uvec2 px = gl_GlobalInvocationID.xy;
+    if (px.x >= pc.width || px.y >= pc.height) {
+        return;
+    }
+
+    const vec2 uv = (vec2(px) + vec2(0.5)) / vec2(float(pc.width), float(pc.height));
+    const vec4 beauty = textureLod(uBeautyIn, uv, 0.0);
+
+    // 1. Linear exposure gain
+    vec3 color = beauty.rgb * pc.exposure;
+
+    // 2. Optional depth AOV atmospheric distance tint
+    if (pc.hasDepth != 0u && pc.depthTintStrength > 0.0) {
+        const float depth = clamp(textureLod(uDepthAov, uv, 0.0).r, 0.0, 1.0);
+        const vec3 hazeColor = vec3(0.08, 0.12, 0.18);
+        color = mix(color, hazeColor, depth * pc.depthTintStrength * 0.35);
+    }
+
+    // 3. Optional normal AOV grazing rim accent
+    if (pc.hasNormal != 0u && pc.normalRimStrength > 0.0) {
+        const vec3 rawN = textureLod(uNormalAov, uv, 0.0).xyz * 2.0 - 1.0;
+        const float len2 = dot(rawN, rawN);
+        if (len2 > 1e-6) {
+            const vec3 n = rawN * inversesqrt(len2);
+            const float rim = pow(clamp(1.0 - abs(n.z), 0.0, 1.0), 3.0);
+            color += vec3(0.12, 0.18, 0.24) * (rim * pc.normalRimStrength);
+        }
+    }
+
+    // 4. Radial vignette
+    const vec2 centered = uv * 2.0 - 1.0;
+    const float r2 = dot(centered, centered);
+    const float vignette = clamp(1.0 - pc.vignetteStrength * 0.45 * r2, 0.15, 1.0);
+    color *= vignette;
+
+    imageStore(uBeautyOut, ivec2(px), vec4(max(color, vec3(0.0)), beauty.a));
+}

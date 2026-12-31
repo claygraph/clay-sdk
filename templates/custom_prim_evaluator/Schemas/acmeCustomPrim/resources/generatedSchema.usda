@@ -1,0 +1,46 @@
+#usda 1.0
+(
+    "Codeless USD typed prim and applied API schema for Acme Custom Prim Evaluator."
+)
+
+class AcmeCustomPrim "AcmeCustomPrim" (
+    customData = {
+        string userDocBrief = "Custom transformable USD prim evaluated by an extension scene domain evaluator."
+    }
+)
+{
+    float acme:custom:pulseFrequency = 1 (
+        customData = {
+            string userDocBrief = "Oscillation frequency evaluated per timeline step."
+        }
+        displayName = "Pulse Frequency"
+    )
+    float acme:custom:radius = 1 (
+        customData = {
+            string userDocBrief = "Local-space visual bounding radius in stage units."
+        }
+        displayName = "Radius"
+    )
+    string acme:custom:status = "ready" (
+        customData = {
+            string userDocBrief = "Read-only evaluator status protected by a USD property policy."
+        }
+        displayName = "Status"
+    )
+    rel acme:custom:targets
+    int[] acme:custom:targetSlots = []
+}
+
+class "AcmeCustomEvaluatorAPI" (
+    customData = {
+        string userDocBrief = "Applied API schema attaching Acme evaluator weighting to any prim."
+    }
+)
+{
+    bool acme:evaluator:enabled = 1 (
+        displayName = "Enabled"
+    )
+    float acme:evaluator:weight = 1 (
+        displayName = "Weight"
+    )
+}

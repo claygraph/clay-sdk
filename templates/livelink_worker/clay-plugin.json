@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.livelink-worker",
+  "version": "1.0.0",
+  "displayName": "Acme Live-Link Worker",
+  "description": "Asynchronous background worker with cooperative cancellation, progress reporting, and main-thread handoff via clay.jobs and clay.commands.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "jobs.worker",
+    "commands"
+  ],
+  "permissions": []
+}

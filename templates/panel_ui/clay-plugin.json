@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.panel-ui",
+  "version": "1.0.0",
+  "displayName": "Acme Panel UI",
+  "description": "Hot-reloadable C++20 extension registering a dockable themed panel, menu item, and toast notifications via clay.ui.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "ui.panel",
+    "ui.menu"
+  ],
+  "permissions": [
+    "ui.panel",
+    "ui.menu"
+  ]
+}

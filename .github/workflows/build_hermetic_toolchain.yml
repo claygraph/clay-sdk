@@ -1,0 +1,411 @@
+name: Build Hermetic Zig C++20 Toolchain Pack
+
+on:
+  workflow_dispatch:
+    inputs:
+      zig_version:
+        description: "Pinned Zig version (MIT License)"
+        required: false
+        default: "0.14.0"
+        type: string
+      ninja_version:
+        description: "Pinned Ninja version"
+        required: false
+        default: "1.12.1"
+        type: string
+      cmake_version:
+        description: "Pinned minimal CMake version"
+        required: false
+        default: "3.31.6"
+        type: string
+      release_tag:
+        description: "Release tag for claygraph/clay-sdk (matches kHermeticToolchainReleaseTag)"
+        required: false
+        default: "toolchain-v2026.1"
+        type: string
+      publish_release:
+        description: "Upload release archives to claygraph/clay-sdk Releases"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "toolchain-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x64
+            os: windows-latest
+            target_triple: x86_64-windows-gnu
+            zig_arch: windows-x86_64
+            zig_ext: zip
+            ninja_asset: ninja-win.zip
+            cmake_asset: windows-x86_64.zip
+          - platform: windows-arm64
+            os: windows-11-arm
+            target_triple: aarch64-windows-gnu
+            zig_arch: windows-aarch64
+            zig_ext: zip
+            ninja_asset: ninja-winarm64.zip
+            cmake_asset: windows-arm64.zip
+          - platform: macos-arm64
+            os: macos-14
+            target_triple: aarch64-macos
+            zig_arch: macos-aarch64
+            zig_ext: tar.xz
+            ninja_asset: ninja-mac.zip
+            cmake_asset: macos-universal.tar.gz
+          - platform: macos-x64
+            os: macos-15-intel
+            target_triple: x86_64-macos
+            zig_arch: macos-x86_64
+            zig_ext: tar.xz
+            ninja_asset: ninja-mac.zip
+            cmake_asset: macos-universal.tar.gz
+          - platform: linux-x64
+            os: ubuntu-22.04
+            target_triple: x86_64-linux-gnu.2.28
+            zig_arch: linux-x86_64
+            zig_ext: tar.xz
+            ninja_asset: ninja-linux.zip
+            cmake_asset: linux-x86_64.tar.gz
+          - platform: linux-arm64
+            os: ubuntu-22.04-arm
+            target_triple: aarch64-linux-gnu.2.28
+            zig_arch: linux-aarch64
+            zig_ext: tar.xz
+            ninja_asset: ninja-linux-aarch64.zip
+            cmake_asset: linux-aarch64.tar.gz
+
+    env:
+      ZIG_VERSION: ${{ inputs.zig_version || '0.14.0' }}
+      NINJA_VERSION: ${{ inputs.ninja_version || '1.12.1' }}
+      CMAKE_VERSION: ${{ inputs.cmake_version || '3.31.6' }}
+      PLATFORM: ${{ matrix.platform }}
+      TARGET_TRIPLE: ${{ matrix.target_triple }}
+      ZIG_ARCH: ${{ matrix.zig_arch }}
+      ZIG_EXT: ${{ matrix.zig_ext }}
+      NINJA_ASSET: ${{ matrix.ninja_asset }}
+      CMAKE_ASSET: ${{ matrix.cmake_asset }}
+
+    steps:
+      - name: Assemble Windows Hermetic Pack
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $work = Join-Path $env:RUNNER_TEMP "tc-work"
+          $pack = Join-Path $work "pack"
+          $dist = Join-Path $env:GITHUB_WORKSPACE "dist"
+          New-Item -ItemType Directory -Force -Path "$pack/bin", "$pack/cmake", $dist | Out-Null
+
+          # 1. Zig (Clang + LLD + libc++ + MinGW-w64 UCRT sysroot)
+          $zigZip = Join-Path $work "zig.zip"
+          $zigUrl = "https://ziglang.org/download/$env:ZIG_VERSION/zig-$env:ZIG_ARCH-$env:ZIG_VERSION.$env:ZIG_EXT"
+          Invoke-WebRequest -UseBasicParsing -Uri $zigUrl -OutFile $zigZip
+          Expand-Archive -Path $zigZip -DestinationPath "$work/zig-raw" -Force
+          $zigRoot = Get-ChildItem "$work/zig-raw" -Directory | Select-Object -First 1
+          Copy-Item (Join-Path $zigRoot.FullName "zig.exe") "$pack/bin/zig.exe"
+          Copy-Item (Join-Path $zigRoot.FullName "lib") "$pack/lib" -Recurse
+
+          # Thin wrappers for CMake CMAKE_C_COMPILER and CMAKE_CXX_COMPILER
+          @(
+            "@echo off"
+            "`"%~dp0zig.exe`" cc -target $env:TARGET_TRIPLE %*"
+          ) -join "`r`n" | Set-Content -Path "$pack/bin/zig-cc.cmd" -Encoding ASCII
+          @(
+            "@echo off"
+            "`"%~dp0zig.exe`" c++ -target $env:TARGET_TRIPLE %*"
+          ) -join "`r`n" | Set-Content -Path "$pack/bin/zig-cxx.cmd" -Encoding ASCII
+
+          # 2. Ninja
+          $ninjaZip = Join-Path $work "ninja.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/ninja-build/ninja/releases/download/v$env:NINJA_VERSION/$env:NINJA_ASSET" -OutFile $ninjaZip
+          Expand-Archive -Path $ninjaZip -DestinationPath "$pack/bin" -Force
+
+          # 3. Minimal CMake (strip docs/GUI tools to keep archive compact)
+          $cmakeZip = Join-Path $work "cmake.zip"
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/Kitware/CMake/releases/download/v$env:CMAKE_VERSION/cmake-$env:CMAKE_VERSION-$env:CMAKE_ASSET" -OutFile $cmakeZip
+          Expand-Archive -Path $cmakeZip -DestinationPath "$work/cmake-raw" -Force
+          $cmakeRoot = Get-ChildItem "$work/cmake-raw" -Directory | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path "$pack/cmake/bin", "$pack/cmake/share" | Out-Null
+          Copy-Item (Join-Path $cmakeRoot.FullName "bin/cmake.exe") "$pack/cmake/bin/cmake.exe"
+          Copy-Item (Join-Path $cmakeRoot.FullName "share/cmake-*") "$pack/cmake/share/" -Recurse
+          Get-ChildItem "$pack/cmake/share/cmake-*" -Directory | ForEach-Object {
+            Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $_.FullName "Help")
+          }
+
+          # 4. Smoke-verify binaries (both C and C++ compiler wrappers)
+          & "$pack/bin/zig.exe" cc --version
+          & "$pack/bin/zig.exe" c++ --version
+          & "$pack/bin/zig-cc.cmd" --version
+          & "$pack/bin/zig-cxx.cmd" --version
+          & "$pack/bin/ninja.exe" --version
+          & "$pack/cmake/bin/cmake.exe" --version
+
+          # 5. Write toolchain.json manifest
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          $manifest = [ordered]@{
+            version         = "2.0.0"
+            platform        = $env:PLATFORM
+            zigVersion      = $env:ZIG_VERSION
+            ninjaVersion    = $env:NINJA_VERSION
+            cmakeVersion    = $env:CMAKE_VERSION
+            backendName     = "hermetic-zig-cxx"
+            targetTriple    = $env:TARGET_TRIPLE
+            zigPath         = "bin/zig.exe"
+            cCompilerPath   = "bin/zig-cc.cmd"
+            cxxCompilerPath = "bin/zig-cxx.cmd"
+            ninjaPath       = "bin/ninja.exe"
+            cmakePath       = "cmake/bin/cmake.exe"
+            compilerSummary = "Hermetic Zig $env:ZIG_VERSION C/C++20 ($env:TARGET_TRIPLE)"
+          }
+          [System.IO.File]::WriteAllText(
+            "$pack/toolchain.json",
+            (($manifest | ConvertTo-Json -Depth 4) + "`n"),
+            $utf8NoBom
+          )
+
+          # 6. Emit checksums.json (all pack files excluding checksums.json) and canonical pack digest
+          $packRootFull = (Resolve-Path $pack).Path
+          $allFiles = @(Get-ChildItem -Path $packRootFull -File -Recurse | ForEach-Object {
+            $rel = [System.IO.Path]::GetRelativePath($packRootFull, $_.FullName).Replace('\', '/')
+            [PSCustomObject]@{ Rel = $rel; FullName = $_.FullName }
+          } | Where-Object { $_.Rel -ne "checksums.json" })
+          [Array]::Sort($allFiles, [System.Comparison[object]]{
+            param($a, $b)
+            [System.StringComparer]::Ordinal.Compare($a.Rel, $b.Rel)
+          })
+
+          $shaMap = [ordered]@{}
+          $canonicalLines = New-Object System.Text.StringBuilder
+          [void]$canonicalLines.Append("clay-hermetic-pack-v1`n")
+          foreach ($entry in $allFiles) {
+            $fileHash = (Get-FileHash -Algorithm SHA256 -Path $entry.FullName).Hash.ToLowerInvariant()
+            $shaMap[$entry.Rel] = $fileHash
+            [void]$canonicalLines.Append("$fileHash  $($entry.Rel)`n")
+          }
+          $canonicalBytes = [System.Text.Encoding]::UTF8.GetBytes($canonicalLines.ToString())
+          $packSha256 = ([System.Security.Cryptography.SHA256]::HashData($canonicalBytes) | ForEach-Object { $_.ToString("x2") }) -join ""
+
+          $checksumsDoc = [ordered]@{
+            version    = 1
+            platform   = $env:PLATFORM
+            packSha256 = $packSha256
+            sha256     = $shaMap
+          }
+          [System.IO.File]::WriteAllText(
+            "$pack/checksums.json",
+            (($checksumsDoc | ConvertTo-Json -Depth 4) + "`n"),
+            $utf8NoBom
+          )
+          Write-Host "Generated checksums.json ($($shaMap.Count) files, packSha256=$packSha256)"
+
+          # 7. Zip & SHA-256 checksum
+          $outZip = Join-Path $dist "clay-toolchain-$env:PLATFORM.zip"
+          if (Test-Path $outZip) { Remove-Item -Force $outZip }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $packRootFull,
+            $outZip,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false
+          )
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $outZip).Hash.ToLowerInvariant()
+          "$hash  clay-toolchain-$env:PLATFORM.zip" | Set-Content -Path "$outZip.sha256" -Encoding ASCII
+          Write-Host "Packaged $outZip (sha256=$hash, packSha256=$packSha256)"
+
+      - name: Assemble POSIX Hermetic Pack
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="${RUNNER_TEMP}/tc-work"
+          PACK="${WORK}/pack"
+          DIST="${GITHUB_WORKSPACE}/dist"
+          mkdir -p "${PACK}/bin" "${PACK}/cmake/bin" "${PACK}/cmake/share" "${DIST}"
+
+          # 1. Zig (Clang + LLD + libc++ + cross-platform sysroots)
+          ZIG_URL="https://ziglang.org/download/${ZIG_VERSION}/zig-${ZIG_ARCH}-${ZIG_VERSION}.${ZIG_EXT}"
+          curl -fsSL "${ZIG_URL}" -o "${WORK}/zig.tar.xz"
+          mkdir -p "${WORK}/zig-raw"
+          tar -xJf "${WORK}/zig.tar.xz" -C "${WORK}/zig-raw" --strip-components=1
+          cp "${WORK}/zig-raw/zig" "${PACK}/bin/zig"
+          cp -R "${WORK}/zig-raw/lib" "${PACK}/lib"
+          chmod +x "${PACK}/bin/zig"
+
+          # Thin wrappers for CMake CMAKE_C_COMPILER and CMAKE_CXX_COMPILER
+          cat > "${PACK}/bin/zig-cc" <<EOF
+          #!/usr/bin/env sh
+          DIR="\$(CDPATH= cd -- "\$(dirname -- "\$0")" && pwd)"
+          exec "\${DIR}/zig" cc -target ${TARGET_TRIPLE} "\$@"
+          EOF
+          chmod +x "${PACK}/bin/zig-cc"
+
+          cat > "${PACK}/bin/zig-cxx.sh" <<EOF
+          #!/usr/bin/env sh
+          DIR="\$(CDPATH= cd -- "\$(dirname -- "\$0")" && pwd)"
+          exec "\${DIR}/zig" c++ -target ${TARGET_TRIPLE} "\$@"
+          EOF
+          chmod +x "${PACK}/bin/zig-cxx.sh"
+
+          # 2. Ninja
+          curl -fsSL "https://github.com/ninja-build/ninja/releases/download/v${NINJA_VERSION}/${NINJA_ASSET}" -o "${WORK}/ninja.zip"
+          unzip -q -o "${WORK}/ninja.zip" -d "${PACK}/bin"
+          chmod +x "${PACK}/bin/ninja"
+
+          # 3. Minimal CMake (strip docs/GUI tools)
+          curl -fsSL "https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-${CMAKE_ASSET}" -o "${WORK}/cmake.tar.gz"
+          mkdir -p "${WORK}/cmake-raw"
+          tar -xzf "${WORK}/cmake.tar.gz" -C "${WORK}/cmake-raw" --strip-components=1
+          if [ -d "${WORK}/cmake-raw/CMake.app/Contents" ]; then
+            CMAKE_PREFIX="${WORK}/cmake-raw/CMake.app/Contents"
+          else
+            CMAKE_PREFIX="${WORK}/cmake-raw"
+          fi
+          cp "${CMAKE_PREFIX}/bin/cmake" "${PACK}/cmake/bin/cmake"
+          chmod +x "${PACK}/cmake/bin/cmake"
+          cp -R "${CMAKE_PREFIX}"/share/cmake-* "${PACK}/cmake/share/"
+          rm -rf "${PACK}"/cmake/share/cmake-*/Help
+
+          # 4. Smoke-verify binaries (both C and C++ compiler wrappers)
+          "${PACK}/bin/zig" cc --version
+          "${PACK}/bin/zig" c++ --version
+          "${PACK}/bin/zig-cc" --version
+          "${PACK}/bin/zig-cxx.sh" --version
+          "${PACK}/bin/ninja" --version
+          "${PACK}/cmake/bin/cmake" --version
+
+          # 5. Write toolchain.json manifest
+          cat > "${PACK}/toolchain.json" <<EOF
+          {
+            "version": "2.0.0",
+            "platform": "${PLATFORM}",
+            "zigVersion": "${ZIG_VERSION}",
+            "ninjaVersion": "${NINJA_VERSION}",
+            "cmakeVersion": "${CMAKE_VERSION}",
+            "backendName": "hermetic-zig-cxx",
+            "targetTriple": "${TARGET_TRIPLE}",
+            "zigPath": "bin/zig",
+            "cCompilerPath": "bin/zig-cc",
+            "cxxCompilerPath": "bin/zig-cxx.sh",
+            "ninjaPath": "bin/ninja",
+            "cmakePath": "cmake/bin/cmake",
+            "compilerSummary": "Hermetic Zig ${ZIG_VERSION} C/C++20 (${TARGET_TRIPLE})"
+          }
+          EOF
+
+          # 6. Emit checksums.json (all pack files excluding checksums.json) and canonical pack digest
+          python3 - "${PACK}" "${PLATFORM}" <<'PY'
+          import hashlib, json, pathlib, sys
+          pack_root = pathlib.Path(sys.argv[1]).resolve()
+          platform = sys.argv[2]
+          sha_map = {}
+          lines = ["clay-hermetic-pack-v1\n"]
+          files = sorted(
+              (p.relative_to(pack_root).as_posix(), p)
+              for p in pack_root.rglob("*")
+              if p.is_file() and p.relative_to(pack_root).as_posix() != "checksums.json"
+          )
+          for rel, p in files:
+              h = hashlib.sha256()
+              with p.open("rb") as fh:
+                  while True:
+                      chunk = fh.read(65536)
+                      if not chunk:
+                          break
+                      h.update(chunk)
+              digest = h.hexdigest()
+              sha_map[rel] = digest
+              lines.append(f"{digest}  {rel}\n")
+          pack_sha256 = hashlib.sha256("".join(lines).encode("utf-8")).hexdigest()
+          doc = {
+              "version": 1,
+              "platform": platform,
+              "packSha256": pack_sha256,
+              "sha256": sha_map,
+          }
+          (pack_root / "checksums.json").write_text(
+              json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n"
+          )
+          print(f"Generated checksums.json ({len(sha_map)} files, packSha256={pack_sha256})")
+          PY
+
+          # 7. Zip & SHA-256 checksum
+          OUT_ZIP="${DIST}/clay-toolchain-${PLATFORM}.zip"
+          (cd "${PACK}" && zip -r -q "${OUT_ZIP}" .)
+          if command -v sha256sum >/dev/null 2>&1; then
+            HASH="$(sha256sum "${OUT_ZIP}" | awk '{print $1}')"
+          else
+            HASH="$(shasum -a 256 "${OUT_ZIP}" | awk '{print $1}')"
+          fi
+          echo "${HASH}  clay-toolchain-${PLATFORM}.zip" > "${OUT_ZIP}.sha256"
+          echo "Packaged ${OUT_ZIP} (sha256=${HASH})"
+
+      - name: Upload Toolchain Pack Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clay-toolchain-${{ matrix.platform }}
+          path: |
+            dist/clay-toolchain-${{ matrix.platform }}.zip
+            dist/clay-toolchain-${{ matrix.platform }}.zip.sha256
+          if-no-files-found: error
+
+  publish:
+    name: Assemble Checksums & Publish Release
+    needs: package
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download Platform Packs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: clay-toolchain-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate & Verify Unified SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          cat clay-toolchain-*.zip.sha256 | sort > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+
+      - name: Upload Combined Checksums Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: clay-toolchain-checksums
+          path: |
+            release-assets/SHA256SUMS.txt
+            release-assets/clay-toolchain-*.zip.sha256
+
+      - name: Publish Release to claygraph/clay-sdk
+        if: startsWith(github.ref, 'refs/tags/toolchain-v') || inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ secrets.CLAY_SDK_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.release_tag || 'toolchain-v2026.1' }}
+          ZIG_VERSION: ${{ inputs.zig_version || '0.14.0' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET_REPO="claygraph/clay-sdk"
+          if gh release view "${TAG_NAME}" --repo "${TARGET_REPO}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" release-assets/* --repo "${TARGET_REPO}" --clobber
+          else
+            gh release create "${TAG_NAME}" release-assets/* \
+              --repo "${TARGET_REPO}" \
+              --target main \
+              --title "Clay Graph Hermetic Zig ${ZIG_VERSION} C++20 Toolchain (${TAG_NAME})" \
+              --notes "Self-contained Zig ${ZIG_VERSION} C++20 + Ninja + minimal CMake toolchain packs for Clay Graph Host ABI 1.0 native extensions. Verify digests against SHA256SUMS.txt."
+          fi

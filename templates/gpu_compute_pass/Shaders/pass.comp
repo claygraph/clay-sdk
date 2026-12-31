@@ -1,0 +1,36 @@
+#version 460
+// Vulkan 1.3 / SPIR-V 1.6 deformer compute pass shader.
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+layout(std430, set = 0, binding = 0) readonly buffer InputPoints {
+    vec4 inputPoints[];
+};
+
+layout(std430, set = 0, binding = 1) writeonly buffer OutputPoints {
+    vec4 outputPoints[];
+};
+
+layout(std430, set = 0, binding = 2) readonly buffer PassParams {
+    float scale;
+    float biasY;
+    float phase;
+    float reserved;
+};
+
+layout(push_constant) uniform PassPushConstants {
+    uint vertexCount;
+    uint faceVaryingCount;
+    float timeSeconds;
+    float dtSeconds;
+} pc;
+
+void main() {
+    const uint index = gl_GlobalInvocationID.x;
+    if (index >= pc.vertexCount) {
+        return;
+    }
+
+    vec3 p = inputPoints[index].xyz * scale;
+    p.y += biasY + sin(p.x + pc.timeSeconds + phase) * 0.1;
+    outputPoints[index] = vec4(p, 1.0);
+}

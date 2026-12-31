@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.command-extension",
+  "version": "1.0.0",
+  "displayName": "Acme Command Extension",
+  "description": "Hot-reloadable C++20 extension registering an undoable scene command using clay.commands and clay.scene.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "commands",
+    "scene"
+  ],
+  "permissions": [
+    "scene.read",
+    "scene.write"
+  ]
+}

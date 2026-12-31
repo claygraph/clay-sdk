@@ -1,0 +1,91 @@
+name: Clean-Room SDK Build Matrix
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-templates:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install glslangValidator (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y glslang-tools
+
+      - name: Install glslangValidator (macOS)
+        if: runner.os == 'macOS'
+        run: brew install glslang
+
+      - name: Install glslangValidator (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $url = "https://github.com/KhronosGroup/glslang/releases/download/main-tot/glslang-main-windows-x86_64-release.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\glslang.zip"
+          Expand-Archive -Path "$env:RUNNER_TEMP\glslang.zip" -DestinationPath "$env:RUNNER_TEMP\glslang" -Force
+          "$env:RUNNER_TEMP\glslang\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Compile all 17 C++20 templates clean-room
+        shell: python
+        run: |
+          import json, os, pathlib, shutil, subprocess, tempfile
+
+          sdk_root = pathlib.Path.cwd().resolve()
+          templates = [
+              "command_extension",
+              "deformer_gpu",
+              "gpu_compute_pass",
+              "mesh_operator",
+              "custom_prim_evaluator",
+              "rig_solver",
+              "retarget_modifier",
+              "anim_modifier",
+              "panel_ui",
+              "viewport_domain_2d",
+              "viewport_tool",
+              "io_format",
+              "texture_generator",
+              "render_primitives",
+              "custom_shader",
+              "render_aov",
+              "livelink_worker",
+          ]
+          with tempfile.TemporaryDirectory(prefix="clay-sdk-ci-") as td:
+              root = pathlib.Path(td)
+              for tmpl in templates:
+                  src = sdk_root / "templates" / tmpl
+                  dst = root / tmpl
+                  shutil.copytree(src, dst)
+                  manifest = json.loads((dst / "clay-plugin.json").read_text(encoding="utf-8"))
+                  assert manifest.get("schemaVersion") == 1, f"Expected schemaVersion 1 in {tmpl}: {manifest}"
+                  assert manifest.get("hostAbi", {}).get("major") == 1, f"Expected Host ABI 1.0 in {tmpl}"
+                  pkg_id = manifest["id"]
+                  target = pkg_id.replace(".", "_").replace("-", "_")
+                  build_dir = root / f"build_{tmpl}"
+                  subprocess.run(
+                      ["cmake", "-S", str(dst), "-B", str(build_dir),
+                       f"-DCLAYGRAPH_SDK={sdk_root}", "-DCMAKE_BUILD_TYPE=Release"],
+                      check=True,
+                  )
+                  subprocess.run(
+                      ["cmake", "--build", str(build_dir), "--config", "Release"],
+                      check=True,
+                  )
+                  suffix = ".dll" if os.name == "nt" else (".dylib" if os.uname().sysname == "Darwin" else ".so")
+                  libs = list((dst / "Native").glob(f"*/{target}{suffix}"))
+                  assert len(libs) == 1, f"Missing built library {target}{suffix} for {tmpl}: {libs}"
+                  if (dst / "Shaders").is_dir() and list((dst / "Shaders").glob("*.comp")):
+                      spvs = list((dst / "Shaders" / "compiled").glob("*.spv"))
+                      assert len(spvs) >= 1, f"Missing compiled SPIR-V for {tmpl}"
+                      magic = int.from_bytes(spvs[0].read_bytes()[:4], "little")
+                      assert magic == 0x07230203, f"Bad SPIR-V magic: {hex(magic)}"
+                  print(f"OK {tmpl} ({pkg_id}) -> {libs[0].name}", flush=True)

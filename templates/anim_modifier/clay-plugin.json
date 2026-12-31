@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.anim-modifier",
+  "version": "1.0.0",
+  "displayName": "Acme Animation Modifier",
+  "description": "Stateful Animation Mixer modifier applying exponential joint damping via clay.anim_modifier.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "anim_modifier"
+  ],
+  "permissions": []
+}

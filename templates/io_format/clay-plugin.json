@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.io-format",
+  "version": "1.0.0",
+  "displayName": "Acme I/O Format",
+  "description": "Hot-reloadable C++20 custom ASCII mesh format importer/exporter and pipeline validation hook via clay.io.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "io.format",
+    "io.pipeline_hook"
+  ],
+  "permissions": [
+    "fs.read",
+    "fs.write"
+  ]
+}

@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 1,
+  "hostAbi": {
+    "major": 1,
+    "minor": 0
+  },
+  "templates": [
+    "command_extension",
+    "deformer_gpu",
+    "gpu_compute_pass",
+    "mesh_operator",
+    "custom_prim_evaluator",
+    "rig_solver",
+    "retarget_modifier",
+    "anim_modifier",
+    "panel_ui",
+    "viewport_domain_2d",
+    "viewport_tool",
+    "io_format",
+    "texture_generator",
+    "render_primitives",
+    "custom_shader",
+    "render_aov",
+    "livelink_worker"
+  ],
+  "officialPlugins": [
+    {
+      "id": "clay.anim.modifiers",
+      "repoFolder": "anim-modifiers",
+      "dest": "anim-modifiers",
+      "src": "plugins/animation/modifiers",
+      "project": "ClayAnimModifiers",
+      "target": "clay_anim_modifiers",
+      "abiInterfaces": [
+        "clay.anim_modifier"
+      ],
+      "tags": [
+        "animation",
+        "mixer",
+        "modifier",
+        "stop-motion",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.deformer.alembic",
+      "repoFolder": "deformer-alembic",
+      "dest": "deformer-alembic",
+      "src": "plugins/deformer/alembic",
+      "project": "ClayDeformerAlembic",
+      "target": "clay_deformer_alembic",
+      "abiInterfaces": [
+        "clay.schema",
+        "clay.deformer",
+        "clay.assets"
+      ],
+      "tags": [
+        "deformer",
+        "alembic",
+        "cache",
+        "gpu",
+        "spirv",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.deformer.blendshape",
+      "repoFolder": "deformer-blendshape",
+      "dest": "deformer-blendshape",
+      "src": "plugins/deformer/blendshape",
+      "project": "ClayDeformerBlendshape",
+      "target": "clay_deformer_blendshape",
+      "abiInterfaces": [
+        "clay.schema",
+        "clay.deformer",
+        "clay.deformer.blendshape_data",
+        "clay.ui"
+      ],
+      "tags": [
+        "deformer",
+        "blendshape",
+        "gpu",
+        "spirv",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.deformer.skin",
+      "repoFolder": "deformer-skin",
+      "dest": "deformer-skin",
+      "src": "plugins/deformer/skin",
+      "project": "ClayDeformerSkin",
+      "target": "clay_deformer_skin",
+      "abiInterfaces": [
+        "clay.schema",
+        "clay.deformer",
+        "clay.deformer.skel_data",
+        "clay.commands",
+        "clay.ui"
+      ],
+      "tags": [
+        "deformer",
+        "skin",
+        "lbs",
+        "rigging",
+        "gpu",
+        "spirv",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.deformer.twist",
+      "repoFolder": "deformer-twist",
+      "dest": "deformer-twist",
+      "src": "plugins/deformer/twist",
+      "project": "ClayDeformerTwist",
+      "target": "clay_deformer_twist",
+      "abiInterfaces": [
+        "clay.schema",
+        "clay.deformer",
+        "clay.scene"
+      ],
+      "tags": [
+        "deformer",
+        "gpu",
+        "vulkan",
+        "spirv",
+        "twist",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.io.mesh_formats",
+      "repoFolder": "io-mesh-formats",
+      "dest": "io-mesh-formats",
+      "src": "plugins/io/mesh_formats",
+      "project": "ClayIoMeshFormats",
+      "target": "clay_io_mesh_formats",
+      "abiInterfaces": [
+        "clay.io"
+      ],
+      "tags": [
+        "io",
+        "obj",
+        "stl",
+        "ply",
+        "off",
+        "mesh",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.curves",
+      "repoFolder": "mesh-curves",
+      "dest": "mesh-curves",
+      "src": "plugins/mesh/curves",
+      "project": "ClayCurves",
+      "target": "clay_curves",
+      "abiInterfaces": [
+        "clay.commands",
+        "clay.scene",
+        "clay.curves",
+        "clay.selection",
+        "clay.mesh_edit",
+        "clay.tools",
+        "clay.overlay",
+        "clay.ui"
+      ],
+      "tags": [
+        "curves",
+        "spline",
+        "modeling",
+        "tool",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.mesh.laplacian_smooth",
+      "repoFolder": "mesh-laplacian-smooth",
+      "dest": "mesh-laplacian-smooth",
+      "src": "plugins/mesh/laplacian_smooth",
+      "project": "ClayMeshLaplacianSmooth",
+      "target": "clay_mesh_laplacian_smooth",
+      "abiInterfaces": [
+        "clay.mesh_op"
+      ],
+      "tags": [
+        "mesh",
+        "laplacian",
+        "smooth",
+        "modifier",
+        "procedural",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.mesh_modeling",
+      "repoFolder": "mesh-modeling",
+      "dest": "mesh-modeling",
+      "src": "plugins/mesh/mesh_modeling",
+      "project": "ClayMeshModeling",
+      "target": "clay_mesh_modeling",
+      "externalDeps": [
+        "eigen3"
+      ],
+      "abiInterfaces": [
+        "clay.commands",
+        "clay.scene",
+        "clay.selection",
+        "clay.mesh_edit",
+        "clay.spatial",
+        "clay.mesh_kernels",
+        "clay.tools",
+        "clay.viewport_domain",
+        "clay.overlay",
+        "clay.ui"
+      ],
+      "tags": [
+        "mesh",
+        "modeling",
+        "extrude",
+        "bevel",
+        "bridge",
+        "sew",
+        "cut",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.mesh_operators",
+      "repoFolder": "mesh-operators",
+      "dest": "mesh-operators",
+      "src": "plugins/mesh/mesh_operators",
+      "project": "ClayMeshOperators",
+      "target": "clay_mesh_operators",
+      "abiInterfaces": [
+        "clay.schema",
+        "clay.mesh_op",
+        "clay.mesh_edit",
+        "clay.mesh_kernels",
+        "clay.scene"
+      ],
+      "tags": [
+        "mesh",
+        "mirror",
+        "smooth",
+        "reduce",
+        "remesh",
+        "retopo",
+        "procedural",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.retopo",
+      "repoFolder": "mesh-retopo",
+      "dest": "mesh-retopo",
+      "src": "plugins/mesh/retopo",
+      "project": "ClayRetopo",
+      "target": "clay_retopo",
+      "externalDeps": [
+        "eigen3",
+        "cdt",
+        "geometry-central",
+        "instant-meshes"
+      ],
+      "abiInterfaces": [
+        "clay.prim",
+        "clay.commands",
+        "clay.scene",
+        "clay.selection",
+        "clay.mesh_edit",
+        "clay.spatial",
+        "clay.tools",
+        "clay.overlay",
+        "clay.ui"
+      ],
+      "tags": [
+        "mesh",
+        "retopology",
+        "quad",
+        "custom-prim",
+        "tool",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.surface_modeling",
+      "repoFolder": "mesh-surface-modeling",
+      "dest": "mesh-surface-modeling",
+      "src": "plugins/mesh/surface_modeling",
+      "project": "ClaySurfaceModeling",
+      "target": "clay_surface_modeling",
+      "abiInterfaces": [
+        "clay.commands",
+        "clay.scene",
+        "clay.curves",
+        "clay.selection",
+        "clay.mesh_edit",
+        "clay.mesh_kernels",
+        "clay.tools",
+        "clay.overlay",
+        "clay.ui"
+      ],
+      "tags": [
+        "mesh",
+        "surface",
+        "revolve",
+        "loft",
+        "sweep",
+        "extrude-curve",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.text",
+      "repoFolder": "mesh-text",
+      "dest": "mesh-text",
+      "src": "plugins/mesh/text",
+      "project": "ClayText",
+      "target": "clay_text",
+      "vendoredThirdParty": true,
+      "abiInterfaces": [
+        "clay.schema",
+        "clay.mesh_op",
+        "clay.commands"
+      ],
+      "tags": [
+        "mesh",
+        "text",
+        "typography",
+        "procedural",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.transfer",
+      "repoFolder": "mesh-transfer",
+      "dest": "mesh-transfer",
+      "src": "plugins/mesh/transfer",
+      "project": "ClayTransfer",
+      "target": "clay_transfer",
+      "externalDeps": [
+        "eigen3"
+      ],
+      "abiInterfaces": [
+        "clay.prim",
+        "clay.assets",
+        "clay.commands",
+        "clay.scene",
+        "clay.selection",
+        "clay.mesh_edit",
+        "clay.spatial",
+        "clay.texturing",
+        "clay.tools",
+        "clay.viewport_domain",
+        "clay.overlay",
+        "clay.ui"
+      ],
+      "tags": [
+        "mesh",
+        "transfer",
+        "correspondence",
+        "custom-prim",
+        "tool",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.volume_boolean",
+      "repoFolder": "mesh-volume-boolean",
+      "dest": "mesh-volume-boolean",
+      "src": "plugins/mesh/volume_boolean",
+      "project": "ClayVolumeBoolean",
+      "target": "clay_volume_boolean",
+      "abiInterfaces": [
+        "clay.schema",
+        "clay.mesh_op",
+        "clay.commands",
+        "clay.scene",
+        "clay.ui"
+      ],
+      "tags": [
+        "mesh",
+        "boolean",
+        "sdf",
+        "volume",
+        "procedural",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.retarget.modifiers",
+      "repoFolder": "retarget-modifiers",
+      "dest": "retarget-modifiers",
+      "src": "plugins/retarget/modifiers",
+      "project": "ClayRetargetModifiers",
+      "target": "clay_retarget_modifiers",
+      "abiInterfaces": [
+        "clay.retarget"
+      ],
+      "tags": [
+        "retarget",
+        "ik",
+        "animation",
+        "modifier",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.rig.behavior_library",
+      "repoFolder": "rig-behavior-library",
+      "dest": "rig-behavior-library",
+      "src": "plugins/rig/behavior_library",
+      "project": "ClayRigBehaviorLibrary",
+      "target": "clay_rig_behavior_library",
+      "abiInterfaces": [
+        "clay.rig_solver"
+      ],
+      "tags": [
+        "rigging",
+        "ik",
+        "dynamics",
+        "spline-ik",
+        "solver",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.tools.camera_target",
+      "repoFolder": "tools-camera-target",
+      "dest": "tools-camera-target",
+      "src": "plugins/tools/camera_target",
+      "project": "ClayToolsCameraTarget",
+      "target": "clay_tools_camera_target",
+      "abiInterfaces": [
+        "clay.tools",
+        "clay.scene"
+      ],
+      "tags": [
+        "tool",
+        "viewport",
+        "camera",
+        "raycast",
+        "focus",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.primitives",
+      "repoFolder": "tools-primitives",
+      "dest": "tools-primitives",
+      "src": "plugins/tools/primitives",
+      "project": "ClayPrimitives",
+      "target": "clay_primitives",
+      "abiInterfaces": [
+        "clay.commands",
+        "clay.assets",
+        "clay.scene",
+        "clay.selection",
+        "clay.mesh_edit",
+        "clay.mesh_kernels",
+        "clay.tools",
+        "clay.ui"
+      ],
+      "tags": [
+        "tool",
+        "primitives",
+        "mesh",
+        "creation",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.sculpting",
+      "repoFolder": "tools-sculpting",
+      "dest": "tools-sculpting",
+      "src": "plugins/tools/sculpting",
+      "project": "ClaySculpting",
+      "target": "clay_sculpting",
+      "externalDeps": [
+        "eigen3",
+        "geometry-central"
+      ],
+      "abiInterfaces": [
+        "clay.mesh_edit",
+        "clay.spatial",
+        "clay.scene",
+        "clay.selection",
+        "clay.tools",
+        "clay.overlay"
+      ],
+      "tags": [
+        "tool",
+        "sculpting",
+        "brush",
+        "geodesic",
+        "official"
+      ]
+    },
+    {
+      "id": "clay.selection_tools",
+      "repoFolder": "tools-selection-tools",
+      "dest": "tools-selection-tools",
+      "src": "plugins/tools/selection_tools",
+      "project": "ClaySelectionTools",
+      "target": "clay_selection_tools",
+      "abiInterfaces": [
+        "clay.commands",
+        "clay.scene",
+        "clay.curves",
+        "clay.selection",
+        "clay.mesh_edit",
+        "clay.spatial",
+        "clay.tools",
+        "clay.overlay",
+        "clay.ui"
+      ],
+      "tags": [
+        "tool",
+        "selection",
+        "lasso",
+        "brush",
+        "marquee",
+        "official"
+      ]
+    }
+  ]
+}

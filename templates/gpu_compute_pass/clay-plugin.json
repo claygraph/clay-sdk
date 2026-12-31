@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.gpu-compute-pass",
+  "version": "1.0.0",
+  "displayName": "Acme GPU Compute Pass",
+  "description": "Vulkan 1.3 runtime GLSL compute pipeline, SSBO upload/dispatch/readback via clay.gpu_compute, and GPU deformer integration via clay.deformer.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "gpu.compute",
+    "deformer",
+    "commands"
+  ],
+  "permissions": [
+    "gpu.compute"
+  ]
+}

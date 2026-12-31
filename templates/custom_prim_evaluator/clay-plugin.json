@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.custom-prim-evaluator",
+  "version": "1.0.0",
+  "displayName": "Acme Custom Prim Evaluator",
+  "description": "Codeless USD typed prim, applied API schema, scene domain evaluator, USD property policy, relationship slot sync, and custom inspector view using clay.prim, clay.schema, and clay.ui.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "schemas": [
+    "Schemas/plugInfo.json"
+  ],
+  "capabilities": [
+    "scene.prim",
+    "scene.domain_evaluator",
+    "schema.policy",
+    "ui.inspector"
+  ],
+  "permissions": [
+    "scene.read",
+    "scene.write",
+    "ui.inspector"
+  ]
+}

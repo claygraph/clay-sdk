@@ -1,0 +1,21 @@
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_GOOGLE_include_directive : require
+
+#define CLAY_DEFORMER_HAS_WEIGHTS 1
+#include "clay_deformer.glsl"
+
+layout(std430, set = 0, binding = CLAY_DEFORMER_BINDING_PARAMS) readonly buffer WaveParams {
+    float amplitude;
+    float frequency;
+};
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx < clayVertexCount()) {
+        vec3 p = clayInputPos(idx);
+        p.y += sin(p.x * frequency) * amplitude * clayWeight(idx);
+        clayWritePos(idx, p);
+    }
+    clayPassthroughCorner(idx);
+}

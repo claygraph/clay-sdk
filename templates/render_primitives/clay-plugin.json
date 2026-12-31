@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.render-primitives",
+  "version": "1.0.0",
+  "displayName": "Acme Render Primitives",
+  "description": "Publishes procedural hair strands, point-sprite particles, GPU mesh instance batches, and 'VOL8' 2-level 8^3 sparse brick volumes via clay.render_primitives and clay.gpu_compute synchronized by clay.prim.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "render.primitives",
+    "gpu.compute",
+    "scene.domain_evaluator",
+    "commands"
+  ],
+  "permissions": [
+    "gpu.compute",
+    "scene.read"
+  ]
+}

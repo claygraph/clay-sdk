@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.render-aov",
+  "version": "1.0.0",
+  "displayName": "Acme Render AOV Pass",
+  "description": "GPU compute and CPU batch multi-AOV post-process pass (beauty, depth, and normal AOVs) via clay.render_post and clay.gpu_compute.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "render.post_pass",
+    "gpu.compute",
+    "commands"
+  ],
+  "permissions": [
+    "gpu.compute"
+  ]
+}

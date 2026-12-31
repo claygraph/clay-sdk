@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.viewport-domain-2d",
+  "version": "1.0.0",
+  "displayName": "Acme 2D Viewport Domain",
+  "description": "Custom interactive 2D canvas viewport domain using ClayCanvas2DCamera, 2D gizmos, grid/point snapping, cubic Bezier curves, filled polygons, and a domain-scoped 2D tool via clay.viewport_domain, clay.overlay, and clay.tools.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "viewport.domain",
+    "overlay",
+    "tools"
+  ],
+  "permissions": [
+    "tools.register"
+  ]
+}

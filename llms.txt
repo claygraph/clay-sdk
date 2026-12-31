@@ -1,0 +1,312 @@
+# Clay Graph C++20 Extension SDK (Host ABI 1.0) — Agent Guide
+
+Clay Graph extensions are self-contained, hot-reloadable C++20 shared libraries
+compiled against zero Clay Graph link libraries. They talk to the host through
+a pure C11 interface table (`clay_abi/*.h`, Host ABI 1.0, `CLAY_ABI_VERSION = 1u`)
+wrapped by header-only C++20 RAII helpers (`clay_ext/*.hpp`, umbrella header
+`clay_ext/clay_ext.hpp`).
+
+## Fast Agent Loop (CLI & MCP)
+
+1. Inspect host SDK & toolchain (install the pinned SHA-256-verified hermetic `zig c++` C++20 toolchain pack if no Visual Studio/Xcode is installed):
+   - MCP: `ext.sdkInfo`, `ext.installToolchain`
+2. Search existing open-source plugins, scaffold a template, or fork any official plugin:
+   - CLI: `ClayGraph ext new acme.my-tool --template command_extension --dir <project>/Plugins/MyTool --json`
+   - Templates (17): `command_extension`, `deformer_gpu`, `gpu_compute_pass`, `mesh_operator`, `custom_prim_evaluator`, `rig_solver`, `retarget_modifier`, `anim_modifier`, `panel_ui`, `viewport_domain_2d`, `viewport_tool`, `io_format`, `texture_generator`, `render_primitives`, `custom_shader`, `render_aov`, `livelink_worker`
+   - Official Forkable Plugins (21): `clay.anim.modifiers`, `clay.curves`, `clay.deformer.alembic`, `clay.deformer.blendshape`, `clay.deformer.skin`, `clay.deformer.twist`, `clay.io.mesh_formats`, `clay.mesh.laplacian_smooth`, `clay.mesh_modeling`, `clay.mesh_operators`, `clay.primitives`, `clay.retarget.modifiers`, `clay.retopo`, `clay.rig.behavior_library`, `clay.sculpting`, `clay.selection_tools`, `clay.surface_modeling`, `clay.text`, `clay.tools.camera_target`, `clay.transfer`, `clay.volume_boolean`
+   - MCP: `ext.scaffold`, `ext.forkOfficial`, `ext.searchRegistry`, `ext.inspectRemote`, `ext.install`, `ext.uninstall`, `ext.lockSync`, `ext.verifyChecksums`
+3. Edit `Native/src/*.cpp` (include `<clay_ext/clay_ext.hpp>` for the cached-PCH direct-compile fast path; add optional `Shaders/*.comp` using `#include "clay_deformer.glsl"`).
+4. Build C++20 + Vulkan 1.3 SPIR-V shaders (parallel cached `clay_ext.hpp.pch` direct-compile fast path ~1-2s or CMake fallback; bundled `glslang`, no Vulkan SDK needed):
+   - CLI: `ClayGraph ext build <folder> --config Release --json`
+   - CLI Shaders: `ClayGraph ext compile-shader <shader.comp> -o <out.spv> --json`
+   - MCP: `ext.build`, `ext.buildAndReload`, `ext.compileShader` (returns structured `{file, line, column, severity, message}` diagnostics plus full `rawOutput` on error)
+5. Hot-reload live inside the running Clay Graph process (per-PID shadow-copied DLL, transactional stage-before-unload rollback, live prim/panel/shader preservation, 100% SEH/signal crash guards + auto-quarantine):
+   - MCP: `ext.list`, `ext.inspect`, `ext.load`, `ext.reload`, `ext.unload`, `ext.setEnabled`, `ext.clearQuarantine`, `ext.watch`, `ext.logs`, `ext.shaderStatus`
+6. Invoke your newly registered commands directly over MCP and verify in the viewport.
+
+## Package Layout (`clay-plugin.json` — Host ABI 1.0)
+
+```text
+<project>/Plugins/MyExtension/
+  clay-plugin.json               # schemaVersion: 1, id, version, hostAbi: {"major": 1, "minMinor": 0}
+                                 # optional "buildMode": "direct" for zero-CMake PCH fast path
+  CMakeLists.txt                 # optional for direct-compile; includes ${CLAYGRAPH_SDK}/cmake/ClayExtension.cmake
+  Native/
+    src/extension.cpp            # exports ClayExtensionInit via CLAY_REGISTER_EXTENSION(T)
+    windows-x64/acme_my_ext.dll  # (or linux-x64/*.so, macos-arm64/*.dylib)
+  Shaders/                       # Optional Vulkan 1.3 GLSL .comp/.glsl + compiled/*.spv
+  Schemas/                       # Optional static codeless USD plugInfo.json + generatedSchema.usda
+  Runtime/                       # Optional managed C# Runtime sources
+  Scripting/                     # Optional managed C# Scripting sources
+```
+
+## Batteries-Included C++20 Builders & Shader Includes
+
+- `clay::ext::CmdParams` & `ParsedCmdArgs` (`clay_ext/commands.hpp`): Define command inputs once with `.String()`, `.PrimPath()`, `.Float()`, `.Int()`, `.Bool()`, `.Vec3()`, `.Enum()`. Emits strict Draft-07 JSON Schema (`additionalProperties: false`, required list, integer/number bounds) via `.SchemaJson()`, matching sample input via `.SampleJson()`, populates `CommandSpec` in one line with `.ApplyTo(spec)`, and validates/extracts typed arguments with `.Parse(argsJson, out, &err, &path)`.
+- `clay::ext::SparseVolumeBuilder` & `SparseVolumeGpuCache` (`clay_ext/render_primitives.hpp`): Header-only 2-level `'VOL8'` 8x8x8 sparse brick volume builder. Lazily allocates 8^3 bricks on non-zero `.SetVoxel(x, y, z, value)` or `.FromDenseGrid(...)`, computes 4^3 super-grid slabs and per-brick min/max density majorants, exports contiguous `'VOL8'` bytes via `.BuildVol8Bytes()`, and uploads via `.UploadToScene(...)` with automatic zero-copy Vulkan GPU buffers or deterministic CPU fallback.
+- `clay::ext::ShaderParam` & `clay::ext::ShaderBuilder` (`clay_ext/shader.hpp`): Fluent custom GLSL shader registration for Tier 1 OpenPBR surface, Tier 2 forward VFX/NPR, and Tier 3 volume shaders. Declare grouped Material Inspector parameters via `ShaderParam::Float/Int/Bool/Vec3/Color3/Texture2D`, attach GLSL via `.GlslPackageFile(host, ...)` or inline `.GlslEval(...)` + `.GlslUniforms(...)`, and register with `.Register(host, shaders_, error)`.
+- `clay::ext::DynamicSchemaSpec` (`clay_ext/schema.hpp` — Zero-Restart Dynamic Schemas): Register applied API schemas, typed attributes, default values, and Material/Prim Inspector metadata live inside `Extension::Initialize()` with zero restarts and zero static `Schemas/*.usda` files. Static codeless USD files under `Schemas/` remain supported when permanent OpenUSD plugin-registry types are needed (which set `schemaChangedRequiresRestart: true`).
+- `sdk/shaders/clay_deformer.glsl` (Canonical GPU Deformer Include): Shared Vulkan 1.3 GLSL include declaring the standard `set = 0` storage buffer layout (`0`: input points, `1`: rest points, `2`: topology, `3`: input normals, `4`: input tangents, `5`: user params, `6..8`: output points/normals/tangents, optional `9`: weights via `#define CLAY_DEFORMER_HAS_WEIGHTS 1`), push-constant counts, and helpers (`clayVertexCount()`, `clayInputPos(idx)`, `clayRestPos(idx)`, `clayWritePos(idx, p)`, `clayWeight(idx)`, `clayPassthroughCorner(idx)`).
+
+## Foundation Headers
+
+- `clay_abi/clay_types.h`: Shared C11 ABI primitives: `CLAY_ABI_MAJOR`/`CLAY_ABI_MINOR`, distinct `ClayStatus` (`CLAY_OK = 0`) vs. `ClayBool`, canonical enums (`ClayPrimvarDomain`, `ClaySelectionMode`, `ClayPixelFormat`, `ClayMouseButton`, `ClayKeyCode`), `ClayViewportCamera`, `ClayByteWriter`, and thread-safety macros.
+- `clay_ext/clay_ext.hpp`: Umbrella C++20 header & single PCH compilation target (`clay_ext.hpp.pch`) including all foundation headers and canonical `clay_ext/*.hpp` wrappers.
+- `clay_ext/extension.hpp`: `clay::ext::Extension`, `HostContext`, `CLAY_REGISTER_EXTENSION(T)`, and `ClayExtensionInit` trampoline.
+- `clay_ext/math.hpp`: Complete header-only 2D/3D math (`Vec2`, `Vec3`, `Vec4`, `Quat`, `Mat4`, `Transform`, `EulerTRS`, `BBox3`, `Ray`, `Color4`) with operators, Euler/Quat conversion, projections, and ray intersections.
+- `clay_ext/json.hpp`: Zero-dependency JSON parser (`Json::Parse`), serializer (`Json::Dump`), typed accessors, and exact-contract command JSON schema builders (`schema::Object`, `schema::Int`, `schema::PrimPath`).
+- `clay_ext/variant.hpp`: Compact `std::variant`-backed `VariantValue` over `ClayVariantView`.
+- `clay_ext/result.hpp`: `clay::ext::Result<T>` and `ErrorScope` helpers eliminating fixed-buffer error boilerplate.
+
+## Canonical Host Interfaces (`ClayHostApi` 1.0 — 30 Interfaces)
+
+### Tier 1 — Core Authoring APIs (10 Everyday Interfaces)
+
+Start here for 90% of extensions (commands, scene authoring, mesh editing/operators, dynamic schemas, GPU deformers/compute, interactive tools, themed UI, and custom GLSL shaders):
+
+- `clay.commands` (`clay_ext/commands.hpp` / `clay_abi/clay_commands.h`, `ClayCommandsApi`): Exact-contract command registration, dispatch, and structured undo/redo. Functions: `register_command`, `unregister_command`, `execute_command`, `get_result_view`, `has_command`, `register_history_entry`, `remove_history_actions_by_id`, `submit_async`, `check_isolation`.
+- `clay.scene` (`clay_ext/scene.hpp` / `clay_abi/clay_scene.h`, `ClaySceneApi`): USD-backed scene hierarchy, transforms, bounds, attributes, primvars, relationships, materials, mesh snapshots, and undo transactions. Functions: `find_prim_by_path`, `get_prim_path`, `get_prim_type_id`, `get_prim_usd_type_name`, `list_children`, `list_prims_of_type`, `get_parent`, `create_prim`, `define_typed_prim`, `delete_prims`, `duplicate_prim`, `rename_prim`, `reparent_prim`, `set_visibility`, `is_visible_in_hierarchy`, `is_prim_visible_in_isolation`, `has_source_mesh`, `get_stage_settings`, `is_edit_target_writable`, `can_create_child_under_prim`, `can_edit_prim_path`, `get_prim_revision`, `get_local_trs`, `set_local_trs`, `get_local_matrix`, `get_world_matrix`, `get_bounds`, `read_attribute`, `write_attribute`, `has_authored_attribute`, `clear_attribute_opinion`, `read_relationship_targets`, `set_relationship_targets`, `read_prim_metadata`, `write_prim_metadata`, `list_primvars`, `read_primvar`, `write_primvar`, `delete_primvar`, `create_material`, `bind_material`, `get_bound_material`, `read_openpbr_input`, `write_openpbr_input`, `read_mesh_snapshot`, `write_mesh_snapshot`, `read_skeleton_pose`, `begin_undo_group`, `end_undo_group`, `cancel_undo_group`, `is_stage_root_parent`.
+- `clay.mesh_edit` (`clay_ext/mesh_edit.hpp` / `clay_abi/clay_mesh_edit.h`, `ClayMeshEditApi`): Live DynamicMesh edit sessions, topology and adjacency inspection, UVs, primvars, GeomSubsets, creases, and atomic PatchBuilder topology edits. Functions: `begin_edit_session`, `commit_edit_session`, `cancel_edit_session`, `capture_allocation_checkpoint`, `rewind_speculative_allocations`, `defer_normal_updates`, `compute_preview_normals`, `read_mesh_topology`, `write_mesh_topology`, `ensure_mesh_editable`, `is_render_model_loading`, `commit_vertex_deform_stroke`, `get_counts`, `is_alive`, `get_alive_elements`, `get_vertex_neighbors`, `get_vertex_edges`, `get_vertex_faces`, `get_edge_vertices`, `get_edge_faces`, `get_face_vertices`, `get_face_edges`, `get_face_corners`, `get_face_properties`, `find_edge_loop`, `find_edge_ring`, `find_connected_island`, `find_open_borders`, `get_positions`, `set_vertex_positions_sparse`, `set_corner_normals`, `get_locked_edges`, `get_vertex_visibility`, `get_edge_creases`, `set_edge_creases`, `list_uv_sets`, `read_uv_set`, `replace_uv_set`, `extract_uv_island`, `create_primvar`, `find_primvar`, `read_primvar_float`, `write_primvar_float_sparse`, `read_primvar_int`, `write_primvar_int_sparse`, `delete_primvar`, `set_face_subset`, `create_patch`, `destroy_patch`, `patch_add_vertex`, `patch_create_face`, `patch_replace_face`, `patch_delete_face`, `patch_delete_vertex`, `apply_patch`, `get_last_patch_result`, `replace_session_topology`, `publish_procedural_preview`, `clear_procedural_preview`.
+- `clay.mesh_op` (`clay_ext/mesh_op.hpp` / `clay_abi/clay_mesh_op.h`, `ClayMeshOpApi`): Async procedural mesh stack operators with primvar and revision dependencies. Functions: `register_mesh_op`, `unregister_mesh_op`.
+- `clay.schema` (`clay_ext/schema.hpp` / `clay_abi/clay_schema.h`, `ClaySchemaApi`): Codeless USD schema consumers, USD binding consumers, inspector property metadata, property policies, schema categories, and applied API schema authoring. Functions: `register_schema_consumer`, `unregister_schema_consumer`, `register_usd_binding_consumer`, `unregister_usd_binding_consumer`, `register_schema_property`, `unregister_schema_property`, `register_schema_category`, `unregister_schema_category`, `register_usd_property_policy`, `unregister_usd_property_policy`, `can_author_usd_property`, `register_relationship_slot_sync`, `unregister_relationship_slot_sync`, `attach_applied_schema`, `detach_applied_schema`, `has_applied_schema`, `list_applied_schemas`, `register_dynamic_schema`, `unregister_dynamic_schema`.
+- `clay.deformer` (`clay_ext/deformer.hpp` / `clay_abi/clay_deformer.h`, `ClayDeformerApi`): Stateful GPU/CPU deformer kernels, payload providers, bounds evaluators, arbitrary constraint-buffer dispatch, multi-prim collider DAG inputs, and multi-pass substep scheduling. Functions: `register_kernel`, `unregister_kernel`, `register_payload_provider`, `unregister_payload_provider`, `register_operation_builder`, `unregister_operation_builder`, `register_usd_operation_builder`, `unregister_usd_operation_builder`, `request_persistent_state_reset`, `declare_collider_inputs`.
+- `clay.gpu_compute` (`clay_ext/gpu_compute.hpp` / `clay_abi/clay_gpu_compute.h`, `ClayGpuComputeApi`): Managed Vulkan compute buffers, 2D/3D images, samplers, pipelines, command batches, transfer commands, device capabilities, zero-copy scene mesh borrowing, and compute->render barrier handoff. Functions: `get_device_info`, `create_buffer`, `resize_buffer`, `destroy_buffer`, `upload_buffer`, `readback_buffer_sync`, `create_image`, `destroy_image`, `upload_image`, `readback_image_sync`, `compile_glsl_compute`, `create_pipeline_from_spv`, `destroy_pipeline`, `begin_compute_batch`, `cmd_bind_pipeline`, `cmd_bind_buffer`, `cmd_bind_image`, `cmd_push_constants`, `cmd_dispatch`, `cmd_dispatch_indirect`, `cmd_fill_buffer`, `cmd_copy_buffer`, `cmd_clear_image`, `cmd_copy_image`, `cmd_barrier`, `cmd_compute_to_render_barrier`, `submit_batch`, `discard_batch`, `wait_serial`, `is_serial_complete`, `borrow_scene_mesh_buffers`, `borrow_scene_mesh_primvar_buffer`, `as_ui_texture`.
+- `clay.tools` (`clay_ext/tools.hpp` / `clay_abi/clay_tools.h`, `ClayToolsApi`): Interactive 3D/2D tools, optional Brush Service, 3D/2D manipulators, transform gizmos, EditOperationHost, categories, hotkeys, and Shift+Drag hooks. Functions: `register_tool`, `unregister_tool`, `activate_tool`, `activate_tool_in_domain`, `register_tool_category`, `unregister_tool_category`, `register_manipulator`, `unregister_manipulator`, `register_hotkey_context`, `unregister_hotkey_context`, `register_hotkey_binding`, `unregister_hotkey_binding`, `get_hotkey_hints`, `emit_hint`, `begin_edit_operation`, `accept_edit_operation`, `cancel_edit_operation`, `is_edit_operation_active`, `notify_edit_op_option_changed`, `commit_sub_step`, `register_transform_shift_drag_handler`, `unregister_transform_shift_drag_handler`.
+- `clay.ui` (`clay_ext/ui.hpp` / `clay_abi/clay_ui.h`, `ClayUiApi`): Themed UI panels, tables, 2D canvas draw lists, popups, multi-edit inspectors, action modals, menus, contextual/creation actions, notifications, and native file dialogs. Functions: `register_panel`, `unregister_panel`, `set_panel_visible`, `is_panel_visible`, `register_menu_item`, `unregister_menu_item`, `publish_notification`, `dismiss_notification`, `register_action_provider`, `unregister_action_provider`, `register_schema_view`, `unregister_schema_view`, `register_inspector_panel`, `unregister_inspector_panel`, `register_action_modal`, `unregister_action_modal`, `open_action_modal`, `close_action_modal`, `show_file_dialog`.
+- `clay.shader` (`clay_ext/shader.hpp` / `clay_abi/clay_shader.h`, `ClayShaderApi`): Unified GLSL Surface, VFX/NPR, and Volume Shaders. Functions: `register_shader`, `unregister_shader`, `update_shader_source`, `bind_material_shader`, `unbind_material_shader`, `set_material_shader_params`, `get_material_shader_params`, `register_shader_texture`, `unregister_shader_texture`, `query_shader_status`.
+
+### Tier 2 — Advanced & Specialized APIs (20 Domain Interfaces)
+
+#### Rendering, VFX & Viewport (6)
+
+- `clay.render_primitives` (`clay_ext/render_primitives.hpp` / `clay_abi/clay_render_primitives.h`, `ClayRenderPrimitivesApi`): GPU/CPU procedural render primitives. Functions: `upsert_strands`, `remove_strands`, `upsert_particles`, `remove_particles`, `upsert_instance_batch`, `remove_instance_batch`, `upsert_volume`, `remove_volume`.
+- `clay.render_post` (`clay_ext/render_post.hpp` / `clay_abi/clay_render_post.h`, `ClayRenderPostApi`): GPU interactive viewport and CPU/GPU batch multi-AOV post-process passes. Functions: `register_post_pass`, `unregister_post_pass`.
+- `clay.overlay` (`clay_ext/overlay.hpp` / `clay_abi/clay_overlay.h`, `ClayOverlayApi`): Immediate-mode, retained GPU, and GPU-buffer-driven viewport overlays, channels, hit proxies, and interaction regions. Functions: `register_channel`, `unregister_channel`, `register_provider`, `unregister_provider`, `create_retained_geometry`, `update_retained_geometry`, `update_retained_vertex_range`, `update_retained_instances`, `destroy_retained_geometry`, `draw_retained`, `draw_gpu_instanced`.
+- `clay.viewport_domain` (`clay_ext/viewport_domain.hpp` / `clay_abi/clay_viewport_domain.h`, `ClayViewportDomainApi`): Custom 2D/3D viewport domains, hosted canvas panels, built-in 2D pan/zoom camera transforms, 2D gizmos & snapping, and transient mesh/prim presentation overrides. Functions: `register_domain`, `unregister_domain`, `register_canvas_viewport_panel`, `unregister_canvas_viewport_panel`, `set_panel_visible`, `canvas_to_screen`, `screen_to_canvas`, `handle_pan_zoom_input`, `draw_2d_gizmo`, `snap_2d_point`, `set_transient_mesh_override`, `clear_transient_mesh_override`, `set_transient_prim_transform`, `clear_transient_prim_transform`, `publish_mesh_render_preview`, `clear_mesh_render_preview`.
+- `clay.texturing` (`clay_ext/texturing.hpp` / `clay_abi/clay_texturing.h`, `ClayTexturingApi`): GPU/CPU procedural texture generators, mesh-to-texture bakers, image filters, material texture targets, and image I/O. Functions: `register_generator`, `unregister_generator`, `register_filter`, `unregister_filter`, `evaluate_generator_gpu`, `apply_filter_gpu`, `list_material_texture_targets`, `decode_texture_asset`, `write_texture_file`.
+- `clay.selection` (`clay_ext/selection.hpp` / `clay_abi/clay_selection.h`, `ClaySelectionApi`): Object, component, strand, 2D canvas selection, active element, click-order, soft-selection, picking, snapshots, and 2D/3D selection sync. Functions: `get_mode`, `set_mode`, `get_selection_counts`, `get_selected_objects`, `set_selected_objects`, `get_active_object`, `set_active_object`, `get_selected_components`, `set_selected_components`, `convert_selection`, `get_active_element`, `set_active_element`, `get_ordered_selection`, `get_soft_selection_weights`, `set_soft_selection_weights`, `set_hover_component`, `clear_hover`, `set_selection_preview`, `clear_selection_preview`, `pick_point`, `pick_marquee`, `pick_lasso`, `pick_brush_radius`, `capture_snapshot`, `restore_snapshot`, `release_snapshot`, `commit_selection_change`, `sync_canvas_to_mesh_selection`, `sync_mesh_to_canvas_selection`, `apply_state_payload`, `set_sub_selection`, `pick_point_ex`.
+
+#### Animation, Rigging & Specialized Deformer Data (5)
+
+- `clay.rig_solver` (`clay_ext/rig_solver.hpp` / `clay_abi/clay_rig_solver.h`, `ClayRigSolverApi`): Stateful rig pose solvers and behavior functions. Functions: `register_behavior_function`, `unregister_behavior_function`, `register_pose_solver`, `unregister_pose_solver`, `reset_pose_solver_state`, `create_solver_instance`, `destroy_solver_instance`, `reset_solver_instance`, `evaluate_solver_instance`.
+- `clay.retarget` (`clay_ext/retarget.hpp` / `clay_abi/clay_retarget.h`, `ClayRetargetApi`): Staged and stateful retarget modifiers. Functions: `register_modifier`, `unregister_modifier`.
+- `clay.anim_modifier` (`clay_ext/anim_modifier.hpp` / `clay_abi/clay_anim_modifier.h`, `ClayAnimModifierApi`): Animation Mixer modifiers. Functions: `register_modifier`, `unregister_modifier`.
+- `clay.deformer.skel_data` (`clay_ext/deformer.hpp` / `clay_abi/clay_deformer.h`, `ClayDeformerSkelDataApi`): Explicit-context optional host USD skeleton skinning data provider (skin info, skeleton binding, shared pose buffers, and joint palettes; zero ambient TLS). Functions: `query_skin_info`, `set_skin_skeleton`, `acquire_skin_pose_buffer`, `query_skin_pose_meta`, `query_skin_mesh_from_skeleton`, `query_skin_packet`.
+- `clay.deformer.blendshape_data` (`clay_ext/deformer.hpp` / `clay_abi/clay_deformer.h`, `ClayDeformerBlendshapeDataApi`): Explicit-context optional host USD blendshape target and weight data provider (target delta packing, cache keys, dependency stamping, and weight evaluation; zero ambient TLS). Functions: `query_blendshape_info`, `pack_blendshape_deltas`, `query_target_cache_key`, `stamp_targets`, `create_weight_cache`, `destroy_weight_cache`, `evaluate_weights`, `stamp_weights`, `edit_clip`.
+
+#### Geometry, Spatial, Curves & Custom Prims (4)
+
+- `clay.mesh_kernels` (`clay_ext/mesh_kernels.hpp` / `clay_abi/clay_mesh_kernels.h`, `ClayMeshKernelsApi`): Strongly typed binary modeling and surface generation kernels. Functions: `extrude`, `bevel`, `bridge`, `inset`, `thicken`, `dissolve`, `delete_elements`, `split`, `insert_loop`, `cut_mesh`, `poly_cut`, `fill_hole`, `grid_fill`, `clean_mesh`, `analyze_cleanup`, `smooth`, `subdivide`, `mirror`, `poke`, `triangulate`, `quadrangulate`, `retessellate`, `merge_vertices`, `weld_edges`, `detach`, `separate_shells`, `combine_meshes`, `reduce`, `remesh`, `retopologize`, `crease`, `flip_normals`, `recalculate_normals`, `sculpt_smooth_mask`, `sew_edges`, `slide_components`, `spin_edge`, `create_mesh_from_topology`, `revolve_surface`, `loft_surface`, `sweep_surface`, `extrude_curve_surface`, `patch_surface`, `register_text_mesh_provider`, `unregister_text_mesh_provider`.
+- `clay.spatial` (`clay_ext/spatial.hpp` / `clay_abi/clay_spatial.h`, `ClaySpatialApi`): Multi-prim BVH acceleration, batched raycast / closest-point / sphere overlap queries, geodesics, surface sliding, and the host Symmetry Service. Functions: `acquire_bvh`, `release_bvh`, `raycast`, `raycast_batch`, `closest_point`, `closest_point_batch`, `sphere_overlap`, `geodesic_distances`, `shortest_path`, `surface_slide`, `get_symmetry_settings`, `set_symmetry_settings`, `mirror_position`, `mirror_direction`, `find_symmetric_vertices`, `find_symmetric_edges`, `find_symmetric_faces`.
+- `clay.curves` (`clay_ext/curves.hpp` / `clay_abi/clay_curves.h`, `ClayCurvesApi`): UsdGeomBasisCurves authoring, live curve edit sessions, curve rail sampling, and curve BVH / groom brush queries. Functions: `read_basis_curves`, `write_basis_curves`, `read_curve_primvar`, `write_curve_primvar`, `preview_basis_curves`, `clear_basis_curves_preview`, `begin_edit_session`, `commit_edit_session`, `cancel_edit_session`, `session_read_curves`, `session_set_points_sparse`, `session_insert_cv`, `session_delete_cvs`, `session_add_curve`, `session_remove_curves`, `session_resample_curve`, `session_reverse_curve`, `session_split_curve`, `session_join_curves`, `sample_curve_rail`, `read_payload_rail`, `acquire_curve_bvh`, `release_curve_bvh`, `bvh_closest_point`, `bvh_raycast`, `bvh_query_cvs_in_sphere`.
+- `clay.prim` (`clay_ext/prim.hpp` / `clay_abi/clay_prim.h`, `ClayPrimApi`): Custom USD-backed prim types and timeline-aware scene domain evaluators. Functions: `register_prim_type`, `unregister_prim_type`, `register_domain_evaluator`, `unregister_domain_evaluator`, `notify_local_bounds_dirty`.
+
+#### Platform, Jobs, Timeline, Assets & I/O (5)
+
+- `clay.jobs` (`clay_ext/jobs.hpp` / `clay_abi/clay_jobs.h`, `ClayJobsApi`): Background worker jobs, cancellation, progress reporting, and main-thread handoff. Functions: `submit`, `cancel`, `query_status`, `is_cancelled`, `report_progress`, `post_main_thread`, `wait`.
+- `clay.assets` (`clay_ext/assets.hpp` / `clay_abi/clay_assets.h`, `ClayAssetsApi`): Project/asset path resolution, typed USD substage import/export, and generic mesh-cache sample streaming. Functions: `resolve_asset_path`, `get_project_root`, `get_stage_directory`, `import_usd_substage`, `export_usd_substage`, `register_mesh_cache_manager`, `acquire_mesh_cache_binding`, `release_mesh_cache_binding`, `select_mesh_cache_samples`, `read_mesh_cache_sample`, `get_mesh_cache_bounds`, `get_mesh_cache_source_revision`.
+- `clay.timeline` (`clay_ext/timeline.hpp` / `clay_abi/clay_timeline.h`, `ClayTimelineApi`): Timeline playback, scrubbing, simulation substepping/discontinuity queries, and cache-bar reporting. Functions: `get_state`, `set_frame`, `set_range`, `set_fps`, `set_playing`, `step_frames`, `report_cache_range`, `clear_cache_range`.
+- `clay.io` (`clay_ext/io.hpp` / `clay_abi/clay_io.h`, `ClayIoApi`): Custom file format importers/exporters, studio asset URI resolvers, and pipeline lifecycle/QC hooks. Functions: `register_format`, `unregister_format`, `register_uri_resolver`, `unregister_uri_resolver`, `register_pipeline_hook`, `unregister_pipeline_hook`.
+- `clay.profiler` (`clay_ext/profiler.hpp` / `clay_abi/clay_profiler.h`, `ClayProfilerApi`): Host profiler scopes and performance counters. Functions: `register_scope`, `begin_scope`, `end_scope`, `register_counter`, `add_counter`, `set_counter`.
+
+## Golden Recipes (Copy-Pasteable C++20 / GLSL)
+
+### Recipe 1 — GPU Deformer (`clay_deformer.glsl` + `clay.deformer` + Zero-Restart Schema)
+
+```glsl
+// Shaders/wave.comp — compiles to Shaders/compiled/wave.comp.spv via ext.build
+#version 460
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_GOOGLE_include_directive : require
+#include "clay_deformer.glsl"
+
+layout(scalar, set = 0, binding = CLAY_DEFORMER_BINDING_PARAMS) readonly buffer WaveParams {
+    float amplitude;
+    float frequency;
+};
+
+void main() {
+    uint idx = gl_GlobalInvocationID.x;
+    if (idx < clayVertexCount()) {
+        vec3 p = clayInputPos(idx);
+        p.y += sin(p.x * frequency) * amplitude * clayWeight(idx);
+        clayWritePos(idx, p);
+    }
+    clayPassthroughCorner(idx);
+}
+```
+
+```cpp
+// Native/src/extension.cpp (inside Extension::Initialize)
+std::string spv;
+host.ResolvePackagePath("Shaders/compiled/wave.comp.spv", spv);
+KernelManifestSpec km;
+km.operationId = "acme.wave"; km.displayName = "Acme Wave";
+km.inputs  = {{CLAY_DEFORM_STREAM_INPUT_POINTS, CLAY_DEFORM_SPACE_MESH_LOCAL, {}},
+              {CLAY_DEFORM_STREAM_REST_POINTS, CLAY_DEFORM_SPACE_MESH_LOCAL, {}},
+              {CLAY_DEFORM_STREAM_TOPOLOGY, CLAY_DEFORM_SPACE_MESH_LOCAL, {}},
+              {CLAY_DEFORM_STREAM_INPUT_NORMALS, CLAY_DEFORM_SPACE_MESH_LOCAL, {}},
+              {CLAY_DEFORM_STREAM_INPUT_TANGENT_FRAMES, CLAY_DEFORM_SPACE_MESH_LOCAL, {}},
+              {CLAY_DEFORM_STREAM_PARAMETER_BLOCK, CLAY_DEFORM_SPACE_MESH_LOCAL, "wave_params"}};
+km.outputs = {{CLAY_DEFORM_STREAM_EVALUATED_POINTS, CLAY_DEFORM_SPACE_MESH_LOCAL, {}},
+              {CLAY_DEFORM_STREAM_EVALUATED_NORMALS, CLAY_DEFORM_SPACE_MESH_LOCAL, {}},
+              {CLAY_DEFORM_STREAM_EVALUATED_TANGENT_FRAMES, CLAY_DEFORM_SPACE_MESH_LOCAL, {}}};
+km.kernel.shaderSpvPath = spv;
+km.kernel.bindings = {
+    {CLAY_DEFORM_STREAM_INPUT_POINTS, {}, 0u, CLAY_DEFORM_ACCESS_READ},
+    {CLAY_DEFORM_STREAM_REST_POINTS, {}, 1u, CLAY_DEFORM_ACCESS_READ},
+    {CLAY_DEFORM_STREAM_TOPOLOGY, {}, 2u, CLAY_DEFORM_ACCESS_READ},
+    {CLAY_DEFORM_STREAM_INPUT_NORMALS, {}, 3u, CLAY_DEFORM_ACCESS_READ},
+    {CLAY_DEFORM_STREAM_INPUT_TANGENT_FRAMES, {}, 4u, CLAY_DEFORM_ACCESS_READ},
+    {CLAY_DEFORM_STREAM_PARAMETER_BLOCK, "wave_params", 5u, CLAY_DEFORM_ACCESS_READ},
+    {CLAY_DEFORM_STREAM_EVALUATED_POINTS, {}, 6u, CLAY_DEFORM_ACCESS_WRITE},
+    {CLAY_DEFORM_STREAM_EVALUATED_NORMALS, {}, 7u, CLAY_DEFORM_ACCESS_WRITE},
+    {CLAY_DEFORM_STREAM_EVALUATED_TANGENT_FRAMES, {}, 8u, CLAY_DEFORM_ACCESS_WRITE}};
+deformers_.RegisterKernel(host, km, error);
+
+// Zero-restart runtime dynamic schema (no static Schemas/*.usda or restart needed):
+if (auto s = DynamicSchemaSpec("AcmeWaveAPI", "acme.wave.type", "Acme Wave")
+        .CanOnlyApplyTo("Mesh")
+        .Float("amplitude", "Amplitude", 0.25, -5.0, 5.0)
+        .Float("frequency", "Frequency", 3.0, 0.1, 20.0)
+        .Register(host); s) {
+    waveSchema_ = std::move(s.Value()); // Keep DynamicSchemaHandle alive until Shutdown()
+}
+```
+
+### Recipe 2 — Interactive 3D Viewport Tool (`clay.tools` + `clay.overlay`)
+
+```cpp
+// Native/src/extension.cpp (inside Extension::Initialize)
+OverlayChannelSpec ch{"acme.pin.overlay", CLAY_OVERLAY_PHASE_OVERLAY, CLAY_OVERLAY_DEPTH_SCENE};
+overlays_.RegisterChannel(host, ch, error);
+
+struct PinState { bool hasHit = false; Vec3 hitPos{}; };
+ViewportToolSpec<PinState> tool;
+tool.toolId = "acme.pin-tool";
+tool.displayName = "Acme Pin Tool";
+tool.domainId = "scene3d";
+tool.onPointerDown = [](PinState& s, const ClayToolPointerEvent& ev, const ToolHost& th) {
+    if (ev.button != CLAY_MOUSE_LEFT || ev.has_ray == CLAY_FALSE) return false;
+    ToolRaycastHit hit{};
+    if (!th.RaycastScene(Ray(ev.ray), hit) || !hit.hit) return false;
+    s.hasHit = true;
+    s.hitPos = hit.point;
+    th.SetStatus(("Pinned: " + hit.primPath).c_str(), CLAY_SEVERITY_INFO);
+    return true;
+};
+tool.onDrawOverlay = [](PinState& s, const ClayViewportCamera&, const OverlayDrawer& d, const ToolHost&) {
+    if (s.hasHit && d) {
+        d.Sphere("acme.pin.overlay", s.hitPos, 0.08f, Color4(1.0f, 0.8f, 0.2f, 1.0f), 2.0f);
+    }
+};
+tools_.RegisterTool<PinState>(host, std::move(tool), error);
+```
+
+### Recipe 3 — Procedural Mesh Operator + Declarative Command (`clay.mesh_op` + `CmdParams`)
+
+```cpp
+// Native/src/extension.cpp (inside Extension::Initialize)
+struct PushTask { float amount = 0.05f; };
+MeshOpSpec<PushTask> op;
+op.typeId = "acme.push"; op.schemaIdentifier = "AcmePushAPI";
+op.displayName = "Acme Push"; op.enabledProperty = "acme:push:enabled";
+op.prepare = [](const MeshOpBuildView& v, PushTask& t) {
+    t.amount = static_cast<float>(v.Params().Number("acme:push:amount", 0.05));
+    return Result<void>::Success();
+};
+op.execute = [](const PushTask& t, const MeshOpTaskIo& io) {
+    auto in = io.ReadInput();
+    if (!in) return Result<void>::Fail(in.Status(), in.Message());
+    MeshOpBuffer mesh = std::move(in.Value());
+    for (Vec3& p : mesh.positions) p.y += t.amount;
+    return io.SetOutput(mesh);
+};
+if (auto res = meshOps_.Register<PushTask>(host, std::move(op)); !res) {
+    error = res.Message(); return false;
+}
+
+const auto params = CmdParams()
+    .PrimPath("primPath", "/World/Mesh", true)
+    .Float("amount", 0.05, -2.0, 2.0)
+    .Bool("enabled", true);
+CommandSpec cmd;
+cmd.id = "acme.push.apply"; cmd.displayName = "Apply Acme Push";
+params.ApplyTo(cmd);
+cmd.execute = [this, params](ClayCommandContext* ctx, std::string_view argsJson) -> CommandOutcome {
+    ParsedCmdArgs a; std::string err, path;
+    if (!params.Parse(argsJson, a, &err, &path)) return CommandOutcome::Fail(err, "invalid_argument", path);
+    Scene scene(host_);
+    (void)scene.WriteAttribute(ctx, a.String("primPath").c_str(), "acme:push:amount", VariantValue::Float(a.Float("amount")));
+    return CommandOutcome::OkJson(Json::Object({{"primPath", a.String("primPath")}, {"amount", a.Double("amount")}}));
+};
+commands_.Register(host, std::move(cmd));
+```
+
+### Recipe 4 — Custom Unified OpenPBR Shader (`ShaderBuilder` + `ShaderParam`)
+
+```cpp
+// Native/src/extension.cpp (inside Extension::Initialize)
+shaders_ = Shader(host);
+const bool ok = ShaderBuilder("acme.stripes", "Acme Procedural Stripes")
+    .Domain(CLAY_SHADER_TIER_SURFACE_OPENPBR)
+    .Param(ShaderParam::Float("freq", "Stripe Frequency", 8.0f, 1.0f, 64.0f, "Pattern"))
+    .Param(ShaderParam::Color3("colorA", "Color A", {0.92f, 0.88f, 0.80f}, "Color"))
+    .Param(ShaderParam::Color3("colorB", "Color B", {0.15f, 0.25f, 0.40f}, "Color"))
+    .Param(ShaderParam::Float("roughness", "Roughness", 0.25f, 0.04f, 1.0f, "Surface"))
+    .GlslEval(R"GLSL(
+        float freq      = max(clayParamFloat(params, 0u), 0.1);
+        vec3  colorA    = clayParamColor(params, 1u);
+        vec3  colorB    = clayParamColor(params, 4u);
+        float roughness = claySaturate(clayParamFloat(params, 7u));
+        float band = step(0.5, fract(ctx.objectPos.y * freq));
+        surf.baseColor = mix(colorA, colorB, band);
+        surf.roughness = roughness;
+        surf.normal    = ctx.worldNormal;
+    )GLSL")
+    .Register(host, shaders_, error);
+```
+
+### Recipe 5 — GPU Compute + `'VOL8'` Sparse Volume (`clay.gpu_compute` + `SparseVolumeBuilder`)
+
+```cpp
+// Native/src/extension.cpp — GPU compute SSBO dispatch + 'VOL8' sparse volume upload
+GpuCompute gpu(host);
+ClayGpuDeviceInfo info{};
+if (gpu && gpu.GetDeviceInfo(info)) {
+    GpuPipeline pipe = gpu.CompileGlslCompute(kComputeGlsl, error);
+    GpuBuffer buf = gpu.CreateBuffer(256u * sizeof(float),
+        CLAY_GPU_BUFFER_USAGE_STORAGE | CLAY_GPU_BUFFER_USAGE_TRANSFER_DST | CLAY_GPU_BUFFER_USAGE_TRANSFER_SRC, error);
+    GpuBatch batch = gpu.BeginBatch(error);
+    if (pipe && buf && batch && batch.BindPipeline(pipe) && batch.BindBuffer(0u, buf)) {
+        batch.Dispatch(4u, 1u, 1u);
+        batch.Submit(/*waitForCompletion=*/true, nullptr, error);
+    }
+}
+
+SparseVolumeBuilder vol;
+vol.Init(16u, 16u, 16u, 0.125f, Vec3(-1.0f, 0.25f, -1.0f))
+   .SetOwnerPrimPath("/World/AcmeCloud")
+   .SetDensityScale(1.6f)
+   .SetScatterAlbedo(Vec3(0.88f, 0.90f, 0.95f));
+for (uint32_t z = 0u; z < 16u; ++z)
+    for (uint32_t y = 0u; y < 16u; ++y)
+        for (uint32_t x = 0u; x < 16u; ++x) {
+            const Vec3 p{(float(x) + 0.5f) / 8.0f - 1.0f, (float(y) + 0.5f) / 8.0f - 1.0f, (float(z) + 0.5f) / 8.0f - 1.0f};
+            vol.SetVoxel(x, y, z, std::max(0.0f, 1.0f - p.LengthSq()));
+        }
+// Auto-selects zero-copy Vulkan GPU buffers or deterministic CPU fallback when headless:
+vol.UploadToScene(host, primitives_, volumeHandle_, "density", &error, &volumeGpuCache_);
+```
+
+## Hard ABI, Zero-Restart & Strict-Schema Rules
+
+- Zero host link libraries: never link host core binaries, OpenUSD, Vulkan SDK, or ImGui; include `<clay_ext/clay_ext.hpp>` (or specific `<clay_ext/*.hpp>` / `<clay_abi/*.h>`) and standard C++20 headers only.
+- Prefer `#include <clay_ext/clay_ext.hpp>` so direct-compile builds reuse the pre-warmed `clay_ext.hpp.pch` precompiled header, and reuse `clay_ext/{math,json,variant,result}.hpp`, `CmdParams`, `SparseVolumeBuilder`, and `ShaderBuilder` instead of hand-rolling boilerplate.
+- Distinct `ClayStatus` vs. `ClayBool`: check `status == CLAY_OK` for status codes and `CLAY_TRUE` / `CLAY_FALSE` for booleans; initialize `struct_size = sizeof(T)` on every non-POD ABI descriptor.
+- Never throw C++ exceptions across C11 ABI callbacks (`clay_ext` trampolines catch automatically). Unhandled native faults return `CLAY_STATUS_CRASHED` and auto-quarantine the extension until fixed and cleared with `ext.clearQuarantine`.
+- Keep all movable RAII registration handles (`CommandRegistry`, `SchemaRegistry`, `PrimRegistry`, `DeformerRegistry`, `ToolsRegistry`, `UiRegistry`, `OverlayRegistry`, `ShaderRegistry`, `RenderPrimitivesRegistry`, `RenderPostRegistry`, etc.) as members of your `Extension` subclass until `Shutdown()`.
+- Never retain pointers from callback-scoped views (`ClayStringView`, `ClayVariantView`, etc.) past callback return.
+- Zero-restart hot-reload & dynamic schemas: override `SerializeHotState()` / `DeserializeHotState()` to preserve runtime state across reloads. Register runtime schemas via `DynamicSchemaSpec` in `Initialize()` for zero-restart authoring alongside live hot-reload of C++ code, SPIR-V shaders, commands, tools, custom prims, panels, deformers, mesh ops, rig/retarget/anim modifiers, texturing, GPU/batch AOV post-passes, and jobs. Only adding or editing static codeless USD files in `Schemas/` sets `schemaChangedRequiresRestart: true` because OpenUSD freezes `UsdSchemaRegistry` at startup.
+- Strict exact-contract command JSON schemas: use `clay::ext::CmdParams` (or `schema::Object`) so every `"object"` schema sets `"additionalProperties": false`, every `"integer"` schema specifies both `"minimum"` and `"maximum"`, and `sampleInputJson` / `sampleResultJson` conform to those schemas.
+- Scope boundary: ClayRaster and ClayRay remain the sole render engines (`clay.render_primitives`, `clay.shader`, and `clay.render_post` extend both renderers cleanly with strands, particles, instances, `'VOL8'` sparse volumes, Tier 1/2/volume GLSL shaders, and GPU/CPU multi-AOV post-process passes).

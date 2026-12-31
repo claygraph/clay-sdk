@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "acme.rig-solver",
+  "version": "1.0.0",
+  "displayName": "Acme Rig Solver",
+  "description": "Native C++20 stateful rig pose solver and behavior function via clay.rig_solver.",
+  "license": "MIT",
+  "buildMode": "direct",
+  "hostAbi": {
+    "major": 1,
+    "minMinor": 0
+  },
+  "capabilities": [
+    "rig_solver"
+  ],
+  "permissions": []
+}
