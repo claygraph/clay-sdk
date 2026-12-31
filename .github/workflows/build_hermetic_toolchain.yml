@@ -226,7 +226,11 @@ jobs:
             $false
           )
           $hash = (Get-FileHash -Algorithm SHA256 -Path $outZip).Hash.ToLowerInvariant()
-          "$hash  clay-toolchain-$env:PLATFORM.zip" | Set-Content -Path "$outZip.sha256" -Encoding ASCII
+          [System.IO.File]::WriteAllText(
+            "$outZip.sha256",
+            "$hash  clay-toolchain-$env:PLATFORM.zip`n",
+            $utf8NoBom
+          )
           Write-Host "Packaged $outZip (sha256=$hash, packSha256=$packSha256)"
 
       - name: Assemble POSIX Hermetic Pack
@@ -402,7 +406,11 @@ jobs:
         run: |
           set -euo pipefail
           cd release-assets
-          cat clay-toolchain-*.zip.sha256 | sort > SHA256SUMS.txt
+          for f in clay-toolchain-*.zip.sha256; do
+            tr -d '\r' < "${f}" > "${f}.lf"
+            mv "${f}.lf" "${f}"
+          done
+          cat clay-toolchain-*.zip.sha256 | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
 
@@ -430,6 +438,7 @@ jobs:
             gh release create "${TAG_NAME}" release-assets/* \
               --repo "${TARGET_REPO}" \
               --target main \
+              --latest=false \
               --title "Clay Graph Hermetic Zig ${ZIG_VERSION} C++20 Toolchain (${TAG_NAME})" \
               --notes "Self-contained Zig ${ZIG_VERSION} C++20 + Ninja + minimal CMake toolchain packs for Clay Graph Host ABI 1.0 native extensions. Verify digests against SHA256SUMS.txt."
           fi
